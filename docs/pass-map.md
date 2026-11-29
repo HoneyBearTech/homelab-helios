@@ -5,6 +5,17 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-11-29: `tunarr-direct-media`
+
+Tunarr's channels didn't play: Plex 1.43.5 answers Tunarr's file downloads with
+an error (HTTP 500). Tunarr now mounts the media library read-only at `/media`,
+Plex's path, and reads the files itself once its Plex setting **Stream path** is
+**Direct** (a setup step in the docs). Read-only keeps the library out of
+backups without a skip label. New tests: Tunarr's media mount is read-only, and
+every media mount is read-only or skipped by backups. Docs that said Tunarr uses
+no media are corrected. QA, both security reviews and the audit found nothing
+to fix; 215 tests pass. Playback is checked on Helios after deploy. (#108)
+
 ## 2026-11-29: `tunarr`
 
 Tunarr 2026.11.3 added next to Plex: live-TV channels from the Plex library, as a

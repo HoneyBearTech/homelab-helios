@@ -11,9 +11,9 @@ All notable changes to homelab-helios are documented here. The format follows
 - **Create `CONFIG_ROOT/tunarr/config`, owned by `PUID:PGID`, before deploying this**
   (`sudo install -d -o <PUID> -g <PGID> <CONFIG_ROOT>/tunarr/config`). Otherwise Docker creates it owned by root, and
   Tunarr can't write its data. Port 8000 must be free on the host, and must not be forwarded or exposed beyond the
-  LAN: without the optional login, anyone who reaches it can run commands in Tunarr's container and read the Plex
-  token it holds. To turn the login on, set both values in `tunarr.env` (template `tunarr.env.example`;
-  [docs/security.md](docs/security.md#tunarrs-login)).
+  LAN: without the optional login, anyone who reaches it can run commands in Tunarr's container, read the Plex
+  token it holds and read the media library's files (read-only). To turn the login on, set both values in
+  `tunarr.env` (template `tunarr.env.example`; [docs/security.md](docs/security.md#tunarrs-login)).
 - **Put the Dozzle certificate and key in `CONFIG_ROOT/dozzle/certs` before deploying this** (owned by root; the
   same pair on the Dozzle hub, which needs its own update: [docs/installing.md](docs/installing.md#dozzles-certificate)).
   Without them the Dozzle agent doesn't start. Once the agent has its pair, the hub reaches it only after it has
@@ -50,9 +50,10 @@ All notable changes to homelab-helios are documented here. The format follows
 
 - **Tunarr** (2026.11.3): live-TV channels from the Plex library, as an HDHomeRun tuner that Plex's Live TV adds by
   address (Plex Pass) and as M3U and XMLTV links, on port 8000 (LAN only). It reads Plex through Plex's API with a
-  token entered in its web UI and mounts no media. It runs as `PUID:PGID` on a read-only image with no capabilities;
-  its data is `CONFIG_ROOT/tunarr/config`, backed up except its caches, stream segments, own backup archives and live
-  search index (the index's snapshots are kept). An optional login (`tunarr.env`) covers the web UI and API; the
+  token entered in its web UI, and reads the media library, mounted read-only. It runs as `PUID:PGID` on a read-only
+  image with no capabilities; its data is `CONFIG_ROOT/tunarr/config`, backed up except its caches, stream segments,
+  own backup archives and live search index (the index's snapshots are kept). An optional login (`tunarr.env`) covers
+  the web UI and API; the
   tuner, streams, channel list, guide and artwork stay open. With `compose.gpu.yaml` it gets the NVIDIA GPU, used once
   a transcoding config is set to **Nvidia (CUDA)**; without that GPU it transcodes on the CPU only with a
   **Software (no GPU)** config, and with **Nvidia (CUDA)** its channels don't play. `scripts/select-gpu.sh` now
@@ -174,6 +175,11 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Fixed
 
+- **Tunarr's channels play.** Plex answers Tunarr's file downloads with an error (HTTP 500), so Tunarr now mounts the
+  media library read-only at `/media` and reads the files itself. Backups and restores leave a read-only mount alone.
+  After the deploy recreates Tunarr, set **Settings → Plex → Stream path** to **Direct** in its web UI
+  ([docs/installing.md](docs/installing.md#tunarr)). Without the optional login, anyone who can change Tunarr's
+  settings can now also read the library files, read-only.
 - The smoke test's restore into a removed config directory also runs for a stack built from this one where only one
   service keeps its data in `CONFIG_ROOT/<service>/config`; it used to fail with "no service keeps only its config
   directory". Helios has six such services (Plex, Tautulli, AURA, Kometa, ImageMaid and Quickstart) and isn't

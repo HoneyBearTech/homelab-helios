@@ -51,7 +51,8 @@ Plex ──read/write──▶ media library (network share or local disk)
 Plex ──NVIDIA device reservation / Intel /dev/dri mapping──▶ GPU (or CPU fallback)
 Plex ──scratch files──▶ transcode directory
 
-Tunarr ──API: library and video──▶ Plex
+Tunarr ──API: library──▶ Plex
+Tunarr ◀──video files, read-only── media library
 Plex Live TV · IPTV players (LAN) ──tuner, M3U, XMLTV, streams──▶ Tunarr :8000
 Tunarr ──NVIDIA device reservation──▶ GPU (without it, the CPU only with a "Software (no GPU)" config;
                                           with an "Nvidia (CUDA)" one, channels don't play)
