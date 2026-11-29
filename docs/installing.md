@@ -285,6 +285,15 @@ Tunarr can also back itself up, into `backups/` in its data (its documentation s
 uncompressed archives kept, by default). The stack leaves that setting alone, and its own backup doesn't copy those
 archives: it archives Tunarr's data itself ([upgrading.md](upgrading.md#backing-up)).
 
+**Delete a moved-aside search index.** If Tunarr finds its search index (`data.ms`) damaged, for example after a power
+loss, it renames it to `data.ms.broken-<timestamp>` beside it and never deletes it. Delete any such folder: Tunarr
+rebuilds the index and doesn't need the old one, and the stack's backup would copy it, at its full apparent size (its
+sparse database files can claim about 2 TB). `scripts/backup.sh` warns when it finds one.
+
+```sh
+sudo rm -rf <CONFIG_ROOT>/tunarr/config/data.ms.broken-*
+```
+
 Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.md#tracking-dependencies)).
 
 ## Running it securely

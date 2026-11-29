@@ -152,6 +152,9 @@ render node and override, or CPU operation without a GPU override. NVIDIA’s `n
   Sources, also if search comes back empty). A restore over an existing data folder leaves the `data.ms` there, which
   is newer than the restored database: if search then shows the wrong things, stop Tunarr, delete `data.ms` and start
   it, and it's restored from the snapshot.
+- **A moved-aside search index** (`data.ms.broken-<timestamp>`): Tunarr renames a damaged `data.ms` to this (after a
+  power loss, say) and never deletes it. Delete any such folder in `CONFIG_ROOT/tunarr/config`: Tunarr rebuilds the
+  index, and the backup, which doesn't leave these folders out, would copy it at its full apparent size.
 - **Tunarr's own backup archives** (`backups/` in its data): not copied by the stack's backup.
 - **The media library**: it lives on its own storage, protected there.
 - **Host settings**: the static address, the GPU passthrough, the network share's mount, SSH keys, monitoring
