@@ -14,7 +14,8 @@ The [quick start](quick-start.md) is the short version of this page.
   and a **Plex Pass** on the server's Plex account. Without them, Plex still runs and transcodes on the CPU. An
   **Intel GPU** (Arc, or integrated) on the kernel's i915 or xe driver works too, with `compose.intel.yaml`: it
   needs no toolkit, only the GPU's firmware (Ubuntu's `linux-firmware`) and the Plex Pass. Tunarr uses only the
-  NVIDIA GPU, without needing a Plex Pass for it; otherwise it transcodes on the CPU ([Tunarr](#tunarr)).
+  NVIDIA GPU, without needing a Plex Pass for it. Without that GPU it transcodes on the CPU only with a
+  **Software (no GPU)** transcoding config; with an **Nvidia (CUDA)** one, its channels don't play ([Tunarr](#tunarr)).
 - A user in the `docker` group to run `docker compose`. Membership is equivalent to root on the host, so keep
   that group small.
 - The media library mounted on the host (local disk or a network share) and readable and writable by
@@ -136,7 +137,7 @@ beside it, `CONFIG_ROOT/<app>/<purpose>`. The media library stays where `MEDIA_P
 | AURA's artwork, read by Kometa | `CONFIG_ROOT/aura/config/auraassets` | Kometa: `/auraassets` |
 | ImageMaid's settings | `CONFIG_ROOT/imagemaid/config` | `/config` |
 | Kometa Quickstart's database, with the configs and tokens entered in it | `CONFIG_ROOT/quickstart/config` | `/config` |
-| Tunarr's database (with its Plex token), settings, channel line-ups, caches and stream segments | `CONFIG_ROOT/tunarr/config` | `/config/tunarr` |
+| Tunarr's database (with its Plex token), settings, channel line-ups, images, caches, stream segments, search index and its snapshots, and Tunarr's own backups | `CONFIG_ROOT/tunarr/config` | `/config/tunarr` |
 | Plex's data, cleaned by ImageMaid | `CONFIG_ROOT/plex/config/Library/Application Support/Plex Media Server` | ImageMaid: `/plex` |
 | Plex's cache, cleaned by ImageMaid | `CONFIG_ROOT/plex/cache` | ImageMaid: `/plex/Cache` |
 | The Dozzle agent's certificate and key (owned by root, not backed up; [below](#dozzles-certificate)) | `CONFIG_ROOT/dozzle/certs` | `/run/secrets/dozzle_cert`, `/run/secrets/dozzle_key`, read-only |
@@ -252,8 +253,22 @@ owned by root, and Tunarr would restart over and over with "permission denied". 
 sudo install -d -o <PUID> -g <PGID> <CONFIG_ROOT>/tunarr/config
 ```
 
-Stream segments are written there too (`streams/`; Tunarr removes old ones as it starts), so leave room on that disk.
-Once it's up, open its web UI on port 8000 (it has no login: [LAN only](#running-it-securely)):
+Stream segments are written there too (`streams/`; at each start Tunarr removes the session folders an earlier run
+left there), so leave room on that disk.
+
+**Login (optional, recommended).** Without one, anyone who reaches port 8000 can change any setting (and so run
+commands in Tunarr's container), read the Plex token you give it and reach the stack's network from it
+([security.md](security.md#tunarrs-login)). To turn it on, copy the template, set **both** values and recreate Tunarr:
+
+```sh
+cp tunarr.env.example tunarr.env && chmod 600 tunarr.env    # then edit it
+docker compose up -d tunarr
+```
+
+The tuner, the channels' streams, the M3U list, the TV guide and artwork stay open, as Plex and players don't send the
+login ([which routes](security.md#tunarrs-login)).
+
+Once it's up, open its web UI on port 8000 (keep the port on the [LAN only](#running-it-securely)):
 
 1. **Add Plex** as a media source (Media Sources). It mounts no media and streams through Plex's API, with the token
    you give it there; on the stack's network Plex is at `http://plex:32400`. Then enable the libraries to use.
@@ -266,6 +281,10 @@ Once it's up, open its web UI on port 8000 (it has no login: [LAN only](#running
    `http://<server>:8000/api/xmltv.xml`. Other players load `http://<server>:8000/api/channels.m3u` and the same
    guide. Network discovery doesn't find the tuner: it isn't published.
 
+Tunarr can also back itself up, into `backups/` in its data (its documentation says daily at 04:00 and three
+uncompressed archives kept, by default). The stack leaves that setting alone, and its own backup doesn't copy those
+archives: it archives Tunarr's data itself ([upgrading.md](upgrading.md#backing-up)).
+
 Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.md#tracking-dependencies)).
 
 ## Running it securely
@@ -276,11 +295,15 @@ Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.m
   share libraries only with accounts you know.
 - **Review Plex's "allowed without authentication" networks.** Any address listed there can use the server
   without signing in; keep it to the LAN, or empty.
-- **Other web UIs on the LAN only.** Tautulli, AURA and Tunarr shouldn't be published beyond the LAN; Docker-published
+- **Other web UIs on the LAN only.** Tautulli and AURA shouldn't be published beyond the LAN; Docker-published
   ports bypass host firewalls such as `ufw`, so restrict them at the router or with Docker's own `DOCKER-USER`
   rules, and use a reverse proxy's access lists for names you give them. Turn on Tautulli's login.
-- **Tunarr has no login.** Anyone who reaches port 8000 can change its channels and settings, use the Plex access
-  it holds and watch its streams. Keep the port on the LAN, and never forward it.
+- **Tunarr's port 8000** is published on all the host's interfaces, like the others: it must not be forwarded or
+  exposed beyond the LAN. Without the optional login (`tunarr.env`), anyone who reaches it can change any setting,
+  including the `ffmpeg` and `ffprobe` paths, which lets them run commands inside the container as `PUID`; read the
+  Plex token Tunarr holds (full control of that Plex server); and reach the other services on the stack's network
+  from inside the container. The hardening still gives no access to the host: no capabilities, a read-only image, no
+  Docker socket, and no host folder but Tunarr's data ([security.md](security.md#tunarrs-login)).
 - **The Dozzle agent can read every container's logs and, through the Docker socket, control Docker**, for any
   Dozzle that connects to it with its certificate and key ([Dozzle's certificate](#dozzles-certificate)). Keep the
   key secret, and the agent's port (7007) on the LAN only.
@@ -292,7 +315,7 @@ Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.m
 - **Use the matching GPU override.** Plex uses an NVIDIA device reservation or Intel’s `/dev/dri` device
   mapping, and Tunarr the NVIDIA reservation; never run either privileged to reach the GPU.
 - Keep `.env` at mode `600`; it holds no secrets by design, but it describes your host. `plex.env` holds the
-  claim token: mode `600`, emptied once the server is claimed.
+  claim token: mode `600`, emptied once the server is claimed. `tunarr.env` holds Tunarr's login: mode `600`.
 - Back up the services' data directories ([upgrading.md](upgrading.md#backing-up)), and schedule a nightly copy
   off the host ([Scheduled backups](#scheduled-backups)). They hold Plex and MediUX tokens (Tunarr's included) and
   Kometa's API keys.
@@ -310,7 +333,7 @@ Uptime Kuma push monitor. A systemd timer runs it nightly. Every setting is in t
 trust as much as this one, or encrypt the copy (step 3).
 
 A nightly backup leaves out Plex's artwork and preview thumbnails, Kometa's downloaded assets and Tunarr's caches,
-search-index snapshots and stream segments (their `backup.exclude`
+stream segments, own backup archives and live search index (their `backup.exclude`
 labels, [interfaces.md](interfaces.md#labels)), so it is the databases, settings and Kometa's
 overlay originals rather than the whole of Plex's data: Plex is stopped for a few minutes, not for hours. A
 restore leaves those paths alone, and on a new host Plex, Kometa and AURA re-create them

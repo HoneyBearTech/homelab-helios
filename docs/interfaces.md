@@ -14,7 +14,7 @@ setting marked required stops `docker compose` with an error naming it when it's
 | --- | --- | --- | --- |
 | `COMPOSE_FILE` | no | `compose.yaml:compose.gpu.yaml` | Read by Docker Compose itself: set it on a host with a GPU so Plex uses it: `compose.gpu.yaml` (NVIDIA, for Tunarr too), `compose.intel.yaml` (Intel), or `compose.host-gpu.yaml` where `scripts/select-gpu.sh` picks one at boot ([GPU](#gpu)). |
 | `TZ` | yes | `Etc/UTC` | Time zone (tz database name) for logs and schedules. |
-| `PUID`, `PGID` | yes | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library. |
+| `PUID`, `PGID` | yes | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library and their data directories (Tunarr uses only its own data, not the library). |
 | `MEDIA_PATH` | yes | `/srv/media` | Host path of the media library, mounted read-write into Plex and AURA. Never backed up by this stack. |
 | `CONFIG_ROOT` | yes | `/srv/config` | Host directory every app keeps its data in: `CONFIG_ROOT/<app>/config` (`<app>` is the service's name) at the app's data path, and the app's other folders beside it as `CONFIG_ROOT/<app>/<purpose>` (Plex's `cache` and `transcode`, never backed up). Never inside `/var/lib/docker/volumes`: a volume prune deletes data kept there ([installing.md](installing.md#where-data-lives)). |
 | `KOMETA_TIMES` | no | `07:30` | When Kometa runs each day (`HH:MM`, comma-separated). Keep it clear of the nightly backup. |
@@ -72,7 +72,7 @@ locally after Plex and Tautulli are configured. It supplies the Plex server toke
 library/root folder paths for the placeholders in `kometa/`. Values are not injected into the container's
 environment. See [Kometa's configuration](kometa.md) and the staged [quick start](quick-start.md).
 
-Environment secrets such as Plex's claim token and autoheal's webhook use their separate gitignored service
+Environment secrets such as Plex's claim token, Tunarr's login and autoheal's webhook use their separate gitignored service
 files; backup settings can also include secrets, as listed above.
 
 ## Services and ports
@@ -81,7 +81,7 @@ files; backup settings can also include secrets, as listed above.
 | --- | --- | --- | --- |
 | Plex | `lscr.io/linuxserver/plex` | 32400 → 32400 | Plex's API and web app; what Plex apps connect to, and what remote access exposes if it's on |
 | Tautulli | `lscr.io/linuxserver/tautulli` | 8181 → 8181 | Web UI and API (restrict to LAN) |
-| Tunarr | `chrisbenincasa/tunarr` (release tags) | 8000 → 8000 | Web UI, API, HDHomeRun tuner, M3U, XMLTV and the channels' streams, no login (LAN only) |
+| Tunarr | `chrisbenincasa/tunarr` (release tags) | 8000 → 8000 | Web UI, API, HDHomeRun tuner, M3U, XMLTV and the channels' streams; no login unless `tunarr.env` turns one on (LAN only) |
 | AURA | `ghcr.io/mediux-team/aura` | 3000 → 3000, 8888 → 8888 | Web UI on 3000 and API on 8888 (restrict to LAN) |
 | Kometa | `kometateam/kometa` (release tags) | none | Runs on its schedule |
 | ImageMaid | `kometateam/imagemaid` (release tags) | none | Runs on its schedule |
@@ -121,7 +121,8 @@ An Intel GPU (Arc, or an integrated one, on the i915 or xe driver) has no Compos
 [`compose.intel.yaml`](../compose.intel.yaml) maps the host's `/dev/dri` into Plex instead, under the
 `org.honeybeartech.helios.allow.devices` label ([Labels](#labels)); the image's init adds Plex's user to the groups
 that own the device nodes. Plex uses it for Quick Sync / VA-API. [`compose.cpu.yaml`](../compose.cpu.yaml) changes
-nothing: Plex and Tunarr transcode on the CPU.
+nothing: Plex transcodes on the CPU, and Tunarr does only with a **Software (no GPU)** config (with an
+**Nvidia (CUDA)** one, its channels don't play).
 
 On a host whose GPU can change between boots (a VM that fails over to another hypervisor with another card passed
 through), `COMPOSE_FILE=compose.yaml:compose.host-gpu.yaml` in `.env` and in the pull agent's settings, and the
@@ -181,7 +182,7 @@ published; autoheal also joins the default network, to reach its webhook.
 | --- | --- |
 | `org.honeybeartech.helios.allow.<rule>` | Lets one service break one policy rule; the value is the reason, and must not be empty. Rules: `image`, `digest`, `latest`, `build`, `privileged`, `no-new-privileges`, `cap-drop`, `cap-add`, `host-network`, `host-pid`, `docker-socket`, `devices`, `healthcheck` ([security.md](security.md#policy)). In use: `socket-proxy` and `dozzle-agent` (`docker-socket`), and `autoheal` (`latest`, since its image publishes no current version tags), as on the sibling stacks; `plex` (`devices`) in `compose.intel.yaml` only, for an Intel GPU's `/dev/dri`. |
 | `org.honeybeartech.helios.backup.skip` | Container paths (comma-separated, exact) that `scripts/backup.sh` never archives and `scripts/restore.sh` refuses to write, even if a backup lists them. In use: `/media`, the cache and `/transcode` for Plex; `/media` and `/kometa` for AURA; `/auraassets` for Kometa; `/plex` and `/plex/Cache` for ImageMaid (each of those is either never backed up or already backed up with the service that owns it). |
-| `org.honeybeartech.helios.backup.exclude` | Paths inside a service's data mounts (comma-separated, exact container paths) that `scripts/backup.sh` leaves out of the mount's archive and `scripts/restore.sh` leaves in place: data the services re-create, too large to copy every night. A path that isn't inside one of the service's data mounts, or contains `..` or a pattern character (`*?[\`), makes both fail before anything stops. In use: Plex's `Metadata` (artwork) and `Media` (preview thumbnails) under `/config/Library/Application Support/Plex Media Server`; `/config/assets` for Kometa; `cache`, `ms-snapshots` (search-index snapshots) and `streams` (segments of streams being played) under `/config/tunarr` for Tunarr. |
+| `org.honeybeartech.helios.backup.exclude` | Paths inside a service's data mounts (comma-separated, exact container paths) that `scripts/backup.sh` leaves out of the mount's archive and `scripts/restore.sh` leaves in place: data the services re-create, too large to copy every night. A path that isn't inside one of the service's data mounts, or contains `..` or a pattern character (`*?[\`), makes both fail before anything stops. In use: Plex's `Metadata` (artwork) and `Media` (preview thumbnails) under `/config/Library/Application Support/Plex Media Server`; `/config/assets` for Kometa; `backups` (Tunarr's own backup archives), `cache`, `data.ms` (the live search index, a sparse file that can claim about 2 TB; its snapshots in `ms-snapshots` are kept) and `streams` (segments of streams being played) under `/config/tunarr` for Tunarr. |
 | `autoheal` | `"true"` on every service autoheal may restart when its health check fails (every service except autoheal itself, socket-proxy included). autoheal restarts only containers with this label, so other containers on the host are left alone. |
 | `com.centurylinklabs.watchtower.enable` | `"false"` on every service, so an auto-updater such as Watchtower running on the same host never replaces a pinned version. |
 

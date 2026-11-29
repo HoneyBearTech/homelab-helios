@@ -7,9 +7,9 @@
 # needs a Plex Pass on the server's Plex account, and Plex's Transcoder setting "Hardware transcoding device" on Auto
 # or on this GPU.
 #
-# Tunarr isn't given the Intel GPU: it transcodes on the CPU with this override. Its image has no init that grants
-# the device's group to its user, so that would need a host-specific group setting. A Tunarr transcoding config set
-# to "Nvidia (CUDA)" doesn't fall back to the CPU: its channels don't play until it's set to "Software (no GPU)".
+# Tunarr isn't given the Intel GPU: with this override it transcodes on the CPU only with a "Software (no GPU)"
+# transcoding config. One set to "Nvidia (CUDA)" doesn't fall back to the CPU: its channels don't play. Its image has no
+# init that grants the device's group to its user, so the Intel GPU would need a host-specific group setting.
 
 services:
   plex:

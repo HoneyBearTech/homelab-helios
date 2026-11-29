@@ -12,7 +12,7 @@ holds configuration, not application code: the services run from their upstream 
 | --- | --- | --- |
 | Plex Media Server | LinuxServer.io | Indexes the media library and streams it to Plex apps, transcoding on NVIDIA (NVENC/NVDEC), Intel (Quick Sync / VA-API) or the CPU |
 | Tautulli | LinuxServer.io | Watches Plex: who played what, when, and how; history, statistics and notifications |
-| Tunarr | the project's own image | Builds live-TV channels from the Plex library and serves them as an HDHomeRun tuner and as M3U and XMLTV links, transcoding on NVIDIA or the CPU |
+| Tunarr | the project's own image | Builds live-TV channels from the Plex library and serves them as an HDHomeRun tuner and as M3U and XMLTV links, transcoding on NVIDIA, or on the CPU only with a **Software (no GPU)** config (with an **Nvidia (CUDA)** one and no NVIDIA GPU, channels don't play) |
 | AURA | MediUX's own image | Browses MediUX artwork sets and applies them to Plex: saves artwork next to the media, or writes sets for Kometa to apply |
 | Kometa | the project's own image | Once a day, builds collections and overlays in Plex and applies artwork and metadata, including the sets AURA writes for it |
 | ImageMaid | Kometa's project | Removes images Plex no longer uses from Plex's data directory, to keep it from growing |
@@ -53,7 +53,8 @@ Plex ──scratch files──▶ transcode directory
 
 Tunarr ──API: library and video──▶ Plex
 Plex Live TV · IPTV players (LAN) ──tuner, M3U, XMLTV, streams──▶ Tunarr :8000
-Tunarr ──NVIDIA device reservation──▶ GPU (otherwise the CPU)
+Tunarr ──NVIDIA device reservation──▶ GPU (without it, the CPU only with a "Software (no GPU)" config;
+                                          with an "Nvidia (CUDA)" one, channels don't play)
 
 Tautulli ──API──▶ Plex
 autoheal ──internal network──▶ socket-proxy ──read-only socket──▶ Docker (restarts unhealthy services)
@@ -61,7 +62,8 @@ Dozzle hub (another host) ──:7007──▶ Dozzle agent ──read-only sock
 AURA ──API──▶ Plex · MediUX;  AURA ──artwork──▶ media library, Kometa's config
 Kometa ──API──▶ Plex · TMDb and other metadata sources;  Kometa ◀──artwork sets── AURA
 ImageMaid ──read/write──▶ Plex's data directory (removes unused images)
-LAN browsers ──HTTP(S) via reverse proxy──▶ Tautulli UI · AURA UI · Tunarr UI
+LAN browsers ──HTTP(S) via reverse proxy──▶ Tautulli UI · AURA UI
+LAN browsers ──HTTP──▶ Tunarr UI :8000
 ```
 
 App services keep their settings and databases in `CONFIG_ROOT/<service>/config` on the host
@@ -92,9 +94,9 @@ updater doesn't apply to its container; a new Plex version arrives as a new imag
 | --- | --- |
 | `compose.yaml` | The stack |
 | `compose.gpu.yaml` | The NVIDIA GPU for Plex and Tunarr, added on the host with `COMPOSE_FILE` |
-| `compose.intel.yaml`, `compose.cpu.yaml` | An Intel GPU for Plex (`/dev/dri`; Tunarr then uses the CPU), and no GPU (no change): the alternatives to `compose.gpu.yaml` |
+| `compose.intel.yaml`, `compose.cpu.yaml` | An Intel GPU for Plex (`/dev/dri`; Tunarr then has no GPU, and uses the CPU only with a "Software (no GPU)" config: with "Nvidia (CUDA)", channels don't play), and no GPU (no change): the alternatives to `compose.gpu.yaml` |
 | `scripts/select-gpu.sh`, `deploy/systemd/homelab-helios-gpu.service` | At boot, points the gitignored `compose.host-gpu.yaml` at the override for the GPU the host has and recreates Plex and Tunarr when it changed, and keeps an Argus agent's GPU profile (`gpu`, its NVIDIA GPU exporter, or `intel-gpu`, its Intel one) on the GPU chosen; records the GPU chosen as the metric `homelab_gpu_selected{vendor=...}` for the agent's textfile collector ([installing.md](installing.md#the-gpu-at-boot)) |
-| `.env.example`, `plex.env.example`, `autoheal.env.example`, `kometa.env.example`, `backup.env.example` | Templates for Compose settings, service secrets and scheduled backups |
+| `.env.example`, `plex.env.example`, `tunarr.env.example`, `autoheal.env.example`, `kometa.env.example`, `backup.env.example` | Templates for Compose settings, service secrets and scheduled backups |
 | `kometa/` | Configuration and collection files mounted read-only, with placeholders for local values |
 | `Makefile`, `requirements-dev.in`, `requirements-dev.txt` | Check/test targets and hashed development dependencies |
 | `scripts/check_compose.py` | The policy check and SBOM generator (standard-library Python) |
