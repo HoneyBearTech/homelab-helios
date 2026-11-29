@@ -37,8 +37,9 @@ It **never** archives the media library, Plex's cache or its transcode directory
 and is protected by snapshots on the storage that holds it; the cache and transcodes are disposable. It also
 leaves out Plex's artwork (`Metadata`) and preview thumbnails (`Media`) and Kometa's downloaded `assets/` (the
 services' `backup.exclude` labels): they are most of the data, and the services re-create them. Tunarr's caches,
-stream segments, own backup archives and live search index (not the index's snapshots) are left out the same way. Plex's databases are archived, so Plex stays
-stopped for a few minutes. A restore leaves the left-out paths as they are.
+stream segments, own backup archives and live search index (`data.ms`, a folder of sparse database files; the index's
+snapshots are kept) are left out the same way. Plex's databases are archived, so Plex stays stopped for a few minutes.
+A restore leaves the left-out paths as they are.
 [Scheduled backups](installing.md#scheduled-backups) do this nightly and copy each backup off the host, encrypted
 with age when `BACKUP_AGE_RECIPIENT` is set.
 

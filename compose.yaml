@@ -151,9 +151,9 @@ services:
     labels:
       <<: *labels
       # Left out: cached artwork and subtitles, the segments of streams being played, Tunarr's own backup archives,
-      # and the live search index (a sparse file that can claim about 2 TB, which tar would read in full). Tunarr
-      # restores the index from ms-snapshots, which is kept, as are the database, settings.json, channel line-ups
-      # and images.
+      # and the live search index (a folder of sparse database files that can claim about 2 TB, which tar would read
+      # in full). Tunarr restores the index from ms-snapshots, which is kept, as are the database, settings.json,
+      # channel line-ups and images.
       org.honeybeartech.helios.backup.exclude: >-
         /config/tunarr/backups,
         /config/tunarr/cache,
