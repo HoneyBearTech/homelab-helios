@@ -53,6 +53,17 @@ minutes) links a new server to a Plex account on its first start. It's a secret,
 `plex.env` (mode `600`, optional, template [`plex.env.example`](../plex.env.example)), and is emptied once the
 server is claimed. An adopted server is already claimed and doesn't need it.
 
+### `tunarr.env`
+
+Tunarr's optional login (HTTP basic authentication for its web UI and API), read by the `tunarr` service (template:
+[`tunarr.env.example`](../tunarr.env.example)); optional, mode `600`, gitignored. Some routes stay open with it on
+([security.md](security.md#tunarrs-login)). The health check logs in with it.
+
+| Setting | Meaning |
+| --- | --- |
+| `TUNARR_BASIC_AUTH_USER` | The user name. The login is on only when this and the password are both set |
+| `TUNARR_BASIC_AUTH_PASSWORD` | The password (a secret) |
+
 ### Kometa secrets
 
 Kometa reads `CONFIG_ROOT/kometa/config/.env` itself, separately from the root `.env` read by Compose. Create it

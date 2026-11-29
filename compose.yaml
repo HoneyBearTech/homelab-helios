@@ -1,7 +1,7 @@
 # The Helios stack. Every setting comes from .env (template: .env.example; reference: docs/interfaces.md); the
-# secrets a service can only take from its environment from plex.env (Plex's one-time claim token) and
-# autoheal.env (autoheal's optional webhook), both optional and gitignored; the Dozzle agent's certificate and key
-# from files under CONFIG_ROOT/dozzle/certs (Docker secrets, at the end).
+# secrets a service can only take from its environment from plex.env (Plex's one-time claim token), tunarr.env
+# (Tunarr's optional login) and autoheal.env (autoheal's optional webhook), all optional and gitignored; the Dozzle
+# agent's certificate and key from files under CONFIG_ROOT/dozzle/certs (Docker secrets, at the end).
 # Every image is pinned as name:tag@sha256:<digest>; Dependabot proposes updates (patch, minor and major ones
 # merge automatically once CI passes; a merge deploys). scripts/check_compose.py enforces the policy
 # (docs/security.md#policy).
@@ -131,8 +131,9 @@ services:
 
   # Live TV channels built from the Plex library, offered as an HDHomeRun tuner (Plex's Live TV adds it by
   # address) and as M3U and XMLTV links. It reads Plex through Plex's API with a token entered in its own web UI, so
-  # it mounts no media. Port 8000 has no login, anyone who reaches it can change Tunarr and watch its channels, and
-  # its data holds the Plex token: keep the port on the LAN. Updated by hand, like Plex (docs/dependencies.md).
+  # it mounts no media. Without the optional login (tunarr.env), anyone who reaches port 8000 can change any
+  # setting, the ffmpeg path included (so run commands in the container), and read the Plex token Tunarr holds: the
+  # port must not be exposed beyond the LAN (docs/security.md). Updated by hand, like Plex (docs/dependencies.md).
   tunarr:
     <<: *hardened
     image: chrisbenincasa/tunarr:2026.11.3@sha256:2652fda0d1058975e586916c32943562dd846cc13416fec727ac7aee181825d9
@@ -160,12 +161,22 @@ services:
         /config/tunarr/streams
     healthcheck:
       <<: *healthcheck
-      # Answers only once Tunarr and its search engine have started; no Plex needed.
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/api/version"]
+      # Answers only once Tunarr and its search engine have started; no Plex needed. It logs in when tunarr.env
+      # turns the login on, as /api/version then needs it ($$ keeps the variables for the container's shell).
+      test:
+        - CMD-SHELL
+        - >-
+          if [ -n "$$TUNARR_BASIC_AUTH_USER" ] && [ -n "$$TUNARR_BASIC_AUTH_PASSWORD" ];
+          then set -- -u "$$TUNARR_BASIC_AUTH_USER:$$TUNARR_BASIC_AUTH_PASSWORD"; fi;
+          curl -fsS -o /dev/null "$$@" http://127.0.0.1:8000/api/version
     environment:
       TZ: ${TZ:?set TZ in .env}
       # The image's HOME, /root, isn't writable by PUID.
       HOME: /tmp
+    # The optional login (template: tunarr.env.example): on only when it sets both a user and a password.
+    env_file:
+      - path: tunarr.env
+        required: false
     ports:
       - "8000:8000"
     volumes:
