@@ -7,7 +7,7 @@ body:
       value: >-
         Thanks for reporting. **Security problems go to the private form instead** (see SECURITY.md).
         Leave out passwords, tokens, hostnames, domains, IP addresses and paths: replace them with placeholders.
-        A bug in Plex, Tautulli, AURA, Kometa or ImageMaid itself belongs with that project.
+        A bug in Plex, Tautulli, AURA, Kometa, ImageMaid or Tunarr itself belongs with that project.
   - type: input
     id: version
     attributes:

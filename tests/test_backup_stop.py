@@ -1,4 +1,4 @@
-"""scripts/backup.sh when stopping a service fails: no service is left down.
+"""scripts/backup.sh when stopping a service fails (no service is left down), and its warning about a damaged index.
 
 Each test runs backup.sh against tests/fake_docker.py, a stand-in for the docker CLI, with a stack of three services:
 `app` (the one whose stop may fail), `web` (running) and `idle` (stopped before the backup, so it stays stopped).
@@ -139,6 +139,23 @@ def test_a_service_that_doesnt_start_again_fails_the_backup_and_is_named(tmp_pat
     assert out.returncode == 1
     assert "error: not running again after the backup: app (start them: docker compose start app)" in out.stderr
     assert stack.states()["web"] == "running"
+
+
+def test_a_moved_aside_search_index_is_warned_about_and_the_backup_goes_on(tmp_path: Path) -> None:
+    stack = Stack(tmp_path)
+    data = tmp_path / "app-data"
+    # Only a folder at the top of the mount counts: not the live index, nor one further down.
+    for name in ("data.ms.broken-1700000000", "data.ms", "logs/data.ms.broken-2"):
+        (data / name).mkdir(parents=True)
+    state = stack.load()
+    state["services"]["idle"]["data"] = str(data)
+    stack.file.write_text(json.dumps(state), encoding="utf-8")
+    out = stack.backup(stop_wait=5)
+    assert out.returncode == 0, out.stderr
+    warnings = [line for line in out.stderr.splitlines() if line.startswith("warning:")]
+    assert len(warnings) == 1, out.stderr
+    assert "warning: idle has /config/data.ms.broken-1700000000, a search index moved aside" in warnings[0]
+    assert (tmp_path / "backup" / "SHA256SUMS").is_file()
 
 
 @pytest.mark.parametrize("value", ["soon", "-1", "1.5"])

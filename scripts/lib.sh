@@ -123,6 +123,13 @@ left_out() {
 # Whether $2 is a directory in container $1 (a bind-mounted file isn't archived).
 is_dir() { docker run --rm --network none --volumes-from "$1:ro" "$busybox" test -d "$2" </dev/null; }
 
+# The folders at the top of container $1's mount at $2 that were moved aside as damaged search indexes
+# (data.ms.broken-*), one container path per line. Nothing deletes them, and a backup would copy them.
+moved_aside() {
+  docker run --rm --network none --volumes-from "$1:ro" "$busybox" \
+    find "$2" -mindepth 1 -maxdepth 1 -name 'data.ms.broken-*' </dev/null
+}
+
 # The archive name for service $1's mount at $2: <service>--<container path, / as _>.tar.gz
 archive_name() {
   local path=${2#/}

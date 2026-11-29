@@ -51,8 +51,8 @@ Each release carries a CycloneDX SBOM listing every service's image and digest
 - **Updates merge automatically**, including patch, minor and major versions and image rebuilds that change only
   a digest: Renovate turns on GitHub's auto-merge for each pull request, which is squash-merged once every required
   check has passed (Compose policy, smoke test, Kometa validation, CodeQL and dependency review). Nothing skips a
-  check, and a failing update stays open for the maintainer. **Plex is the exception:** it is updated by hand
-  (below) and never merges automatically. It gets its own pull request, so the weekly group still merges.
+  check, and a failing update stays open for the maintainer. **Plex and Tunarr are the exceptions:** they are updated
+  by hand (below) and never merge automatically. Each gets its own pull request, so the weekly group still merges.
 - **A new version waits three days after its release** (`minimumReleaseAge`), so a release that is pulled or fixed
   within days doesn't reach the server; the pull request then merges as above. Fixes for vulnerability alerts skip
   the wait. So does an image rebuild (a new digest under the same tag): Docker Hub dates a rebuild by the tag's
@@ -63,6 +63,9 @@ Each release carries a CycloneDX SBOM listing every service's image and digest
 - Plex mounts the media library read-write and can delete files when media
   deletion is enabled; follow the [media deletion and storage snapshot
   guidance](installing.md#running-it-securely).
+- **Tunarr is updated by hand** because its database can't always be rolled back after an upgrade. Renovate reads its
+  release tags and opens a pull request for each new one, outside the update group; the maintainer reads the release
+  notes, takes a backup ([upgrading.md](upgrading.md#backing-up)) and merges it.
 - **Image digests remain required**, alongside version tags. autoheal is the documented exception to specific
   version tags: its maintained build has only `latest`, so its existing digest pin remains required and can
   receive rebuild updates. No image reference changes as part of this migration.

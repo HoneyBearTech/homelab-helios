@@ -3,7 +3,8 @@
 The stack is in the JSON file $FAKE_DOCKER_STATE: its services, each `running`, `exited` or `dying` (a stop failed and
 the container exits at `exits_at`, a time.time() value), plus the services whose stop fails (`fail_stop`: seconds
 until the container exits after all) and that fail to start (`fail_start`). Every service has one data mount,
-/config. `compose stop` and `compose start` are appended to `log` with the container's state at the time, so a test
+/config; a service's `data` entry, a folder here that stands in for it, is what `find` searches (without one it finds
+nothing). `compose stop` and `compose start` are appended to `log` with the container's state at the time, so a test
 can tell whether a start came before or after the container had exited.
 
 A failed stop behaves as Docker does when a process can't exit (stuck on an NFS write): the command fails, and the
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -111,6 +113,19 @@ def inspect(stack: dict, args: list[str]) -> int:
     return 0
 
 
+def find(stack: dict, args: list[str]) -> int:
+    """The real `find`, with the folder that stands in for the mount in its place."""
+    mount, *tests = args[args.index("find") + 1 :]
+    service = service_of(args[args.index("--volumes-from") + 1].removesuffix(":ro"))
+    folder = stack["services"][service].get("data")
+    if folder is None:
+        return 0
+    # S603, S607: the test's own folder and the script's fixed expression; no shell.
+    out = subprocess.run(["find", folder, *tests], capture_output=True, text=True, check=False)  # noqa: S603, S607
+    print(out.stdout.replace(folder, mount), end="")
+    return out.returncode
+
+
 def main(args: list[str]) -> int:
     stack = load()
     if args[0] == "compose":
@@ -120,6 +135,8 @@ def main(args: list[str]) -> int:
     if args[:2] == ["network", "inspect"]:
         return 0
     if args[0] == "run":
+        if "find" in args:
+            return find(stack, args)
         if "tar" in args:
             sys.stdout.write("an archive\n")
         return 0  # `test -d` on the mount

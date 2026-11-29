@@ -15,6 +15,7 @@ DATA_MOUNTS = {
         "/transcode": "plex/transcode",
     },
     "tautulli": {"/config": "tautulli/config"},
+    "tunarr": {"/config/tunarr": "tunarr/config"},
     "aura": {"/config": "aura/config", "/kometa": "kometa/config/aura"},
     "kometa": {"/config": "kometa/config", "/auraassets": "aura/config/auraassets"},
     "quickstart": {"/config": "quickstart/config"},
@@ -104,6 +105,24 @@ def test_no_named_volumes() -> None:
     for name, service in config["services"].items():
         for source, target in mounts(service):
             assert source.startswith(("/", "./", "${")), f"{name} mounts a named volume at {target}: {source}"
+
+
+def test_each_services_env_file_is_optional_ignored_and_has_an_empty_template() -> None:
+    ignored = read(".gitignore").splitlines()
+    assert "*.env" in ignored
+    assert "!*.env.example" in ignored
+    interfaces = read("docs/interfaces.md")
+    entries = [entry for service in compose()["services"].values() for entry in service.get("env_file") or []]
+    assert {entry["path"] for entry in entries} == {"plex.env", "tunarr.env", "autoheal.env"}
+    for entry in entries:
+        path = entry["path"]
+        assert entry["required"] is False, path
+        settings = [line for line in read(f"{path}.example").splitlines() if line and not line.startswith("#")]
+        assert settings, path
+        assert all(re.fullmatch(r"[A-Z][A-Z0-9_]*=", line) for line in settings), f"{path}.example must hold no values"
+        assert f"### `{path}`" in interfaces
+        for line in settings:
+            assert f"`{line[:-1]}`" in interfaces
 
 
 def test_mounts_parses_both_syntaxes() -> None:
