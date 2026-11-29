@@ -57,7 +57,8 @@ All notable changes to homelab-helios are documented here. The format follows
   a transcoding config is set to **Nvidia (CUDA)**; without that GPU it transcodes on the CPU only with a
   **Software (no GPU)** config, and with **Nvidia (CUDA)** its channels don't play. `scripts/select-gpu.sh` now
   recreates it with Plex, warns when that leaves it without the NVIDIA GPU, and says how to recover if the recreate
-  fails. Updated by hand, like Plex ([docs/installing.md](docs/installing.md#tunarr)).
+  fails. Updated by hand, like Plex ([docs/installing.md](docs/installing.md#tunarr)). `scripts/backup.sh` warns
+  about a search index Tunarr moved aside as damaged (`data.ms.broken-*`), which every backup would copy whole.
 - **Plex on an Intel GPU, and a GPU picked at boot.** `compose.intel.yaml` gives Plex an Intel GPU (Arc or
   integrated, on i915 or xe) for Quick Sync / VA-API: the host's `/dev/dri` as a device mapping, the one exception to
   the `devices` rule (`org.honeybeartech.helios.allow.devices`). `compose.cpu.yaml` is the no-GPU choice.

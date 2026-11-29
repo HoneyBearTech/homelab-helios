@@ -105,3 +105,21 @@ network port and adds a new image), and a plain-English check of the final repor
 - Making Tunarr optional (a Compose profile). That's the roadmap's "optional services" item and would need CI
   workflow changes.
 - Auto-discovery of the tuner on the network, which needs host networking. Plex adds it by address instead.
+
+## What changed during the build
+
+Two of the risks above turned out wrong, and reviews added work the plan didn't list. The shipped docs describe
+the real behaviour:
+
+- **The login:** Tunarr's web page has no login setting. Tunarr turns on a login only from two environment values,
+  which the stack now takes from an optional `tunarr.env` (template `tunarr.env.example`). With it on, the web page
+  and its API need the login; the tuner, streams, channel list, guide and artwork stay open, so Plex's Live TV keeps
+  working.
+- **The CPU:** Tunarr uses the GPU only once its transcoding config is set to "Nvidia (CUDA)". With that config and
+  no NVIDIA GPU (the backup Intel GPU, or none), its channels don't play until the config is switched to
+  "Software (no GPU)". `scripts/select-gpu.sh` warns when this happens.
+- **Backups:** besides the cache, they leave out Tunarr's stream segments, its own nightly backup archives and its
+  live search index, which can look as large as 2 TB; the index's snapshots are kept, and Tunarr rebuilds the index
+  from them. `scripts/backup.sh` warns about a damaged index Tunarr moved aside.
+- **Security docs** state what anyone who reaches port 8000 can do without the login (change any setting, which lets
+  them run commands inside Tunarr's container, and read the Plex token it holds).

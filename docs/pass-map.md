@@ -5,6 +5,19 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-11-29: `tunarr`
+
+Tunarr 2026.11.3 added next to Plex: live-TV channels from the Plex library, as a
+tuner Plex's Live TV adds by address and as M3U and XMLTV links, on port 8000.
+Hardened like the other apps (read-only image, `PUID:PGID`, no capabilities), the
+NVIDIA GPU in `compose.gpu.yaml`, an optional login (`tunarr.env`), updated by
+hand. Backups leave out its caches, stream segments, own archives and live search
+index; `scripts/backup.sh` warns about a damaged index moved aside.
+`scripts/select-gpu.sh` recreates it with Plex and warns when it loses the NVIDIA
+GPU. Two fix rounds after review (backups, security docs, the login, GPU
+failover); 213 tests pass. GPU transcoding is checked on Helios after deploy.
+(#106)
+
 ## 2026-11-20: `renovate-automerge`
 
 Renovate merges its pull requests itself once every check passes, majors

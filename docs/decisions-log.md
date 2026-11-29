@@ -5,6 +5,48 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-11-29: add Tunarr
+
+Job `tunarr` (#106).
+
+**Decision.** Tunarr runs in this stack, always on, next to Plex. It only reads
+Plex through Plex's API, so it is a media service of this server, not one of
+"the other services" the roadmap keeps out. No media mount (it streams through
+Plex). The NVIDIA GPU in `compose.gpu.yaml`, as Plex's; on the Intel GPU it uses
+the CPU. Hardened like AURA and Kometa: a read-only image as `PUID:PGID` with no
+capabilities, which needed `HOME=/tmp`, an executable `/tmp` (capped at 1 GB) for
+the SQLite library it unpacks, and a `/tunarr/dumps` tmpfs for its search engine.
+An optional login through `tunarr.env`, the way `plex.env` and `autoheal.env`
+work. Updated by hand, like Plex.
+
+**Why.** The owner asked for Tunarr on Helios with GPU transcoding. Its database
+can't always be rolled back across upgrades, so updates aren't merged
+automatically. Without the login, its management API lets anyone who reaches it
+change the ffmpeg path, and so run commands in the container and read the Plex
+token. The login closes that, and the docs say so plainly.
+
+**Not done.** A Compose profile (the roadmap's "optional services" item; it
+needs CI workflow changes). A media mount for "stream from disk". The Intel GPU
+for Tunarr (needs a host-specific group setting). Tuner auto-discovery (needs
+host networking).
+
+**Review findings.** Fixed: the live search index (sparse, apparent size up to
+about 2 TB) and Tunarr's own backup archives were in the stack's backup; the docs
+understated what port 8000 allows; a GPU failover silently stopped a
+CUDA-configured Tunarr; a failed recreate gave no recovery hint; `/tmp` had no
+size cap; service lists and CPU wording. Declined:
+- Bind port 8000 to the host's loopback: Plex and players reach the tuner by LAN
+  address, and every service here publishes its port the same way.
+- "Upstream Tunarr has no basic auth": wrong; it does, through two environment
+  values (now `tunarr.env`).
+- Feed the login to the health check through stdin instead of `curl -u`: the
+  password shows briefly in the container's process list, but on a single-admin
+  host it is already in the container's environment, like the other env files.
+  Kept on the roadmap.
+- Remove the `NVIDIA_*` lines from `compose.gpu.yaml` (the image sets them too):
+  kept to match Plex.
+- Make `/tmp` non-executable: the app can't load its SQLite library without it.
+
 ## 2026-11-20: Renovate merges its own pull requests
 
 Job `renovate-automerge` (#101).
