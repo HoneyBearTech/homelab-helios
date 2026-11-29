@@ -177,7 +177,7 @@ All notable changes to homelab-helios are documented here. The format follows
 
 - **Tunarr's channels play.** Plex answers Tunarr's file downloads with an error (HTTP 500), so Tunarr now mounts the
   media library read-only at `/media` and reads the files itself. Backups and restores leave a read-only mount alone.
-  After the deploy recreates Tunarr, set **Settings → Plex → Stream path** to **Direct** in its web UI
+  There's nothing to set in its web UI: it reads each file at the path Plex reports, when that path is under `/media`
   ([docs/installing.md](docs/installing.md#tunarr)). Without the optional login, anyone who can change Tunarr's
   settings can now also read the library files, read-only.
 - The smoke test's restore into a removed config directory also runs for a stack built from this one where only one

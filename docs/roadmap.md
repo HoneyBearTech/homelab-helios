@@ -49,6 +49,7 @@ file changes with them, in the same pull request.
 - Tunarr writes the Plex token in plain text into the ffmpeg error logs it keeps in `logs/` when a video fails to
   play (the command line is masked, ffmpeg's own message isn't), and backups copy them: report it upstream, and
   consider leaving those logs out of backups.
+- `CHANGELOG.md`: an older entry links `docs/quickstart.md`, since renamed `docs/kometa-quickstart.md`.
 - Tighter container settings where the images allow it (non-root users; read-only roots for Plex and Tautulli).
   Dropped capabilities and `no-new-privileges` are in place on every service, and read-only roots on the others
   ([security.md](security.md#hardening)).

@@ -271,17 +271,19 @@ login ([which routes](security.md#tunarrs-login)).
 
 Once it's up, open its web UI on port 8000 (keep the port on the [LAN only](#running-it-securely)):
 
-1. **Add Plex** as a media source (Media Sources). Tunarr reads Plex's libraries through its API, with the token you
-   give it there; on the stack's network Plex is at `http://plex:32400`. Then enable the libraries to use.
-2. **Set the stream path to Direct**: in **Settings → Plex**, set **Stream path** to **Direct** and save. Plex answers
-   Tunarr's file downloads with an error (HTTP 500), so without this no channel plays. Tunarr then reads each file
-   itself from the media library, mounted read-only at `/media`, at the path Plex reports: Plex's libraries must be
-   under `/media`.
-3. **On an NVIDIA host, turn the GPU on**: in Transcoding Configs, set the config's hardware acceleration to
+1. **Add Plex** as a media source (Settings → Sources). Tunarr reads Plex's libraries through its API, with the token
+   you give it there; on the stack's network Plex is at `http://plex:32400`. Then enable the libraries to use.
+
+   There's nothing to set for playback: Tunarr reads each file itself from the media library, mounted read-only at
+   `/media`, at the path Plex reports, so Plex's libraries must be under `/media`. Plex answers Tunarr's file downloads
+   with an error (HTTP 500), so a file Tunarr can't find at that path doesn't play. If Plex and Tunarr ever see the
+   files at different paths, add **Path Replacements** to the Plex source (its edit dialog, under Settings → Sources),
+   mapping Plex's path to Tunarr's.
+2. **On an NVIDIA host, turn the GPU on**: in Transcoding Configs, set the config's hardware acceleration to
    **Nvidia (CUDA)**; the default, **Software (no GPU)**, uses the CPU even with the GPU in the container. A CUDA
    config doesn't fall back: without the GPU (an Intel or CPU boot) its channels don't play until it's set back.
-4. **Make channels.**
-5. **Add the tuner to Plex** (optional; Plex's Live TV & DVR needs a Plex Pass): in Plex's settings, under Live TV &
+3. **Make channels.**
+4. **Add the tuner to Plex** (optional; Plex's Live TV & DVR needs a Plex Pass): in Plex's settings, under Live TV &
    DVR, set up a device by its address, `http://<server>:8000`, and for the guide use
    `http://<server>:8000/api/xmltv.xml`. Other players load `http://<server>:8000/api/channels.m3u` and the same
    guide. Network discovery doesn't find the tuner: it isn't published.
