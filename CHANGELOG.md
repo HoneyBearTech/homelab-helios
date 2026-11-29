@@ -8,6 +8,9 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Upgrading
 
+- **Create `CONFIG_ROOT/tunarr/config`, owned by `PUID:PGID`, before deploying this**
+  (`sudo install -d -o <PUID> -g <PGID> <CONFIG_ROOT>/tunarr/config`). Otherwise Docker creates it owned by root, and
+  Tunarr can't write its data. Port 8000 must be free on the host.
 - **Put the Dozzle certificate and key in `CONFIG_ROOT/dozzle/certs` before deploying this** (owned by root; the
   same pair on the Dozzle hub, which needs its own update: [docs/installing.md](docs/installing.md#dozzles-certificate)).
   Without them the Dozzle agent doesn't start. Once the agent has its pair, the hub reaches it only after it has
@@ -42,6 +45,14 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Added
 
+- **Tunarr** (2026.11.3): live-TV channels from the Plex library, as an HDHomeRun tuner that Plex's Live TV adds by
+  address (Plex Pass) and as M3U and XMLTV links, on port 8000, which has no login: LAN only. It reads Plex through
+  Plex's API with a token entered in its web UI and mounts no media. It runs as `PUID:PGID` on a read-only image with
+  no capabilities; its data is `CONFIG_ROOT/tunarr/config`, backed up except its caches, search-index snapshots and
+  stream segments. With `compose.gpu.yaml` it gets the NVIDIA GPU, used once a transcoding config is set to
+  **Nvidia (CUDA)** (such a config doesn't fall back to the CPU); with an Intel GPU it transcodes on the CPU.
+  `scripts/select-gpu.sh` now recreates it with Plex. Updated by hand, like Plex
+  ([docs/installing.md](docs/installing.md#tunarr)).
 - **Plex on an Intel GPU, and a GPU picked at boot.** `compose.intel.yaml` gives Plex an Intel GPU (Arc or
   integrated, on i915 or xe) for Quick Sync / VA-API: the host's `/dev/dri` as a device mapping, the one exception to
   the `devices` rule (`org.honeybeartech.helios.allow.devices`). `compose.cpu.yaml` is the no-GPU choice.

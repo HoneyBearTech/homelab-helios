@@ -17,9 +17,9 @@ maintainer's server follows `main` automatically instead, where the merge is the
 ## Backing up
 
 The state worth keeping is each service's data: Plex's database, metadata and settings, Tautulli's database
-and settings, AURA's settings, and Kometa's and ImageMaid's configuration. `scripts/backup.sh` stops one service at a
-time, copies its mounts while it is stopped so its database is consistent, starts it again if it was running, and
-then compresses the copy; services with nothing to archive keep running. It also copies `.env` and any
+and settings, AURA's settings, Kometa's and ImageMaid's configuration, and Tunarr's database, settings and channel
+line-ups. `scripts/backup.sh` stops one service at a time, copies its mounts while it is stopped so its database is
+consistent, starts it again if it was running, and then compresses the copy; services with nothing to archive keep running. It also copies `.env` and any
 `<service>.env`:
 
 ```sh
@@ -36,8 +36,9 @@ running when it began fails and names it.
 It **never** archives the media library, Plex's cache or its transcode directory: the library is far too large
 and is protected by snapshots on the storage that holds it; the cache and transcodes are disposable. It also
 leaves out Plex's artwork (`Metadata`) and preview thumbnails (`Media`) and Kometa's downloaded `assets/` (the
-services' `backup.exclude` labels): they are most of the data, and the services re-create them. Plex's databases
-are archived, so Plex stays stopped for a few minutes. A restore leaves the left-out paths as they are.
+services' `backup.exclude` labels): they are most of the data, and the services re-create them. Tunarr's caches,
+search-index snapshots and stream segments are left out the same way. Plex's databases are archived, so Plex stays
+stopped for a few minutes. A restore leaves the left-out paths as they are.
 [Scheduled backups](installing.md#scheduled-backups) do this nightly and copy each backup off the host, encrypted
 with age when `BACKUP_AGE_RECIPIENT` is set.
 
@@ -66,7 +67,11 @@ first. Kometa's files are single-file mounts, which keep the old file until the 
 
 Then check each service's web UI and logs (`docker compose logs <service>`) for migration errors, that Plex
 still lists its libraries and watch history, that one stream transcodes on the GPU (Plex's dashboard shows
-"(hw)"), and that Tautulli still reaches Plex.
+"(hw)"), that Tautulli still reaches Plex, and that a Tunarr channel plays.
+
+**Tunarr, like Plex, is updated by hand.** Its database can't always be rolled back after an upgrade, so each new
+release comes as its own pull request that never merges by itself: read its release notes and take a backup before
+merging.
 
 ## Following `main`
 
@@ -84,9 +89,9 @@ merging ([dependencies.md](dependencies.md#tracking-dependencies)).
 - **Backups and deploys don't overlap.** The agent holds a lock while it deploys; `scripts/backup.sh` and
   `scripts/restore.sh` take the same lock before they stop anything (waiting for a deploy in progress) and keep it
   until they finish, and the agent skips its runs meanwhile ([installing.md](installing.md#scheduled-backups)).
-- **The merge is the upgrade.** Before merging an update that can migrate a service's data, read the release notes
-  and take a backup on the server (`scripts/backup.sh`). Review every dependency update (patch, minor and
-  major versions, and image rebuilds) before merging, with the nightly
+- **The merge is the upgrade.** Before merging an update that can migrate a service's data (Plex's and Tunarr's, which
+  never merge by themselves, included), read the release notes and take a backup on the server (`scripts/backup.sh`).
+  Review every dependency update (patch, minor and major versions, and image rebuilds) before merging, with the nightly
   [scheduled backup](installing.md#scheduled-backups) as the regular backup baseline.
 - **Kometa is checked with the real values after the deploy.** After a merge that changes `kometa/` or Kometa's
   service (its image included), the agent (homelab-pull 0.5.0 or later) runs `scripts/post-deploy-check.sh`:

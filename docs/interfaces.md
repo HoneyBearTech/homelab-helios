@@ -12,9 +12,9 @@ setting marked required stops `docker compose` with an error naming it when it's
 
 | Setting | Required | Example | Meaning |
 | --- | --- | --- | --- |
-| `COMPOSE_FILE` | no | `compose.yaml:compose.gpu.yaml` | Read by Docker Compose itself: set it on a host with a GPU so Plex uses it: `compose.gpu.yaml` (NVIDIA), `compose.intel.yaml` (Intel), or `compose.host-gpu.yaml` where `scripts/select-gpu.sh` picks one at boot ([GPU](#gpu)). |
+| `COMPOSE_FILE` | no | `compose.yaml:compose.gpu.yaml` | Read by Docker Compose itself: set it on a host with a GPU so Plex uses it: `compose.gpu.yaml` (NVIDIA, for Tunarr too), `compose.intel.yaml` (Intel), or `compose.host-gpu.yaml` where `scripts/select-gpu.sh` picks one at boot ([GPU](#gpu)). |
 | `TZ` | yes | `Etc/UTC` | Time zone (tz database name) for logs and schedules. |
-| `PUID`, `PGID` | yes | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid and Quickstart run as; must be able to read and write the media library. |
+| `PUID`, `PGID` | yes | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library. |
 | `MEDIA_PATH` | yes | `/srv/media` | Host path of the media library, mounted read-write into Plex and AURA. Never backed up by this stack. |
 | `CONFIG_ROOT` | yes | `/srv/config` | Host directory every app keeps its data in: `CONFIG_ROOT/<app>/config` (`<app>` is the service's name) at the app's data path, and the app's other folders beside it as `CONFIG_ROOT/<app>/<purpose>` (Plex's `cache` and `transcode`, never backed up). Never inside `/var/lib/docker/volumes`: a volume prune deletes data kept there ([installing.md](installing.md#where-data-lives)). |
 | `KOMETA_TIMES` | no | `07:30` | When Kometa runs each day (`HH:MM`, comma-separated). Keep it clear of the nightly backup. |
@@ -70,6 +70,7 @@ files; backup settings can also include secrets, as listed above.
 | --- | --- | --- | --- |
 | Plex | `lscr.io/linuxserver/plex` | 32400 → 32400 | Plex's API and web app; what Plex apps connect to, and what remote access exposes if it's on |
 | Tautulli | `lscr.io/linuxserver/tautulli` | 8181 → 8181 | Web UI and API (restrict to LAN) |
+| Tunarr | `chrisbenincasa/tunarr` (release tags) | 8000 → 8000 | Web UI, API, HDHomeRun tuner, M3U, XMLTV and the channels' streams, no login (LAN only) |
 | AURA | `ghcr.io/mediux-team/aura` | 3000 → 3000, 8888 → 8888 | Web UI on 3000 and API on 8888 (restrict to LAN) |
 | Kometa | `kometateam/kometa` (release tags) | none | Runs on its schedule |
 | ImageMaid | `kometateam/imagemaid` (release tags) | none | Runs on its schedule |
@@ -81,11 +82,13 @@ files; backup settings can also include secrets, as listed above.
 Published ports bind on all host interfaces unless the operator restricts access. “LAN only” is an operator
 requirement, not a binding enforced by Compose; apply the [access restrictions](installing.md#running-it-securely).
 
-Plex runs on the stack's own network, not the host's, so only 32400 is published. Its local discovery ports (GDM
-on UDP 32410–32414, DLNA on UDP 1900 and TCP 32469) aren't: players find the server through plex.tv instead.
-Plex keeps the client's address (Docker forwards published ports without rewriting it), so its LAN networks and
-"allowed without authentication" settings still work. LinuxServer.io's `VERSION` setting is fixed to `docker`, so
-Plex runs the version in the pinned image and never downloads another at start. Exact versions and digests are in [`compose.yaml`](../compose.yaml).
+Plex runs on the stack's own network, not the host's, so only 32400 is published. Its local discovery ports (GDM on UDP
+32410–32414, DLNA on UDP 1900 and TCP 32469) aren't: players find the server through plex.tv instead. Plex keeps the
+client's address (Docker forwards published ports without rewriting it), so its LAN networks and "allowed without
+authentication" settings still work. LinuxServer.io's `VERSION` setting is fixed to `docker`, so Plex runs the version
+in the pinned image and never downloads another at start. Tunarr's network discovery (SSDP, UDP 1900) isn't published
+either: add its tuner to Plex by address ([installing.md](installing.md#tunarr)). Exact versions and digests are in
+[`compose.yaml`](../compose.yaml).
 
 ## GPU
 
@@ -97,29 +100,34 @@ Plex also needs a Plex Pass. The reservation lives in [`compose.gpu.yaml`](../co
 starts on a machine without a GPU (such as CI); the host adds it with `COMPOSE_FILE=compose.yaml:compose.gpu.yaml`
 in `.env`.
 
+[`compose.gpu.yaml`](../compose.gpu.yaml) gives Tunarr the same reservation and `NVIDIA_*` settings. Tunarr encodes on
+the GPU only with a transcoding config whose hardware acceleration is **Nvidia (CUDA)**; its default config uses the
+CPU. A CUDA config doesn't fall back to the CPU: without the GPU its channels don't play
+([installing.md](installing.md#tunarr)). Tunarr gets no Intel GPU: with `compose.intel.yaml` it has no `/dev/dri`,
+since its image has no init that grants the device's group to its user.
+
 An Intel GPU (Arc, or an integrated one, on the i915 or xe driver) has no Compose device reservation, so
 [`compose.intel.yaml`](../compose.intel.yaml) maps the host's `/dev/dri` into Plex instead, under the
 `org.honeybeartech.helios.allow.devices` label ([Labels](#labels)); the image's init adds Plex's user to the groups
 that own the device nodes. Plex uses it for Quick Sync / VA-API. [`compose.cpu.yaml`](../compose.cpu.yaml) changes
-nothing: Plex transcodes on the CPU.
+nothing: Plex and Tunarr transcode on the CPU.
 
 On a host whose GPU can change between boots (a VM that fails over to another hypervisor with another card passed
 through), `COMPOSE_FILE=compose.yaml:compose.host-gpu.yaml` in `.env` and in the pull agent's settings, and the
-`homelab-helios-gpu` user unit, which runs [`scripts/select-gpu.sh`](../scripts/select-gpu.sh) at every boot. It
-points `compose.host-gpu.yaml`, a gitignored symlink in the checkout, at the override for the GPU it finds (an NVIDIA
-GPU on the `nvidia` driver first, then an Intel GPU on `i915`/`xe` with a render node, else `compose.cpu.yaml`) and,
-when that changed, recreates Plex (`docker compose up --detach --no-deps --wait plex`) under the pull agent's lock.
-It also keeps the GPU's profile in the `COMPOSE_PROFILES` of an [Argus](https://github.com/HoneyBearTech/Argus)
+`homelab-helios-gpu` user unit, which runs [`scripts/select-gpu.sh`](../scripts/select-gpu.sh) at every boot. It points
+`compose.host-gpu.yaml`, a gitignored symlink in the checkout, at the override for the GPU it finds (an NVIDIA GPU on
+the `nvidia` driver first, then an Intel GPU on `i915`/`xe` with a render node, else `compose.cpu.yaml`) and, when that
+changed, recreates Plex and Tunarr (`docker compose up --detach --no-deps --wait plex tunarr`) under the pull agent's
+lock. It also keeps the GPU's profile in the `COMPOSE_PROFILES` of an [Argus](https://github.com/HoneyBearTech/Argus)
 agent's `.env`, `gpu` (its NVIDIA GPU exporter) with the NVIDIA GPU or `intel-gpu` (its Intel GPU exporter) with an
 Intel one, neither without a GPU, removing or starting the agent's exporters to match. Those two profile names are an
-interface with the agent's `agent/compose.yml`: keep them as they are. Every run, whether
-or not anything changed, records the GPU it chose for the Argus agent's textfile collector as exactly one series,
+interface with the agent's `agent/compose.yml`: keep them as they are. Every run, whether or not anything changed,
+records the GPU it chose for the Argus agent's textfile collector as exactly one series,
 `homelab_gpu_selected{vendor="nvidia"}`, `{vendor="intel"}` or `{vendor="none"}` (value 1), in
 `homelab-helios-gpu.prom` in the pull agent's metrics directory, which the agent's node exporter reads. Argus' alerts
 use it to expect the NVIDIA GPU exporter only while `vendor="nvidia"`, so the metric's name and label are an interface:
-keep them as they are.
-Plex's Transcoder setting "Hardware transcoding device" must be **Auto** for it to use whichever GPU it gets: a
-specific device stops working when the GPU changes ([installing.md](installing.md#the-gpu-at-boot)).
+keep them as they are. Plex's Transcoder setting "Hardware transcoding device" must be **Auto** for it to use whichever
+GPU it gets: a specific device stops working when the GPU changes ([installing.md](installing.md#the-gpu-at-boot)).
 
 | `select-gpu.sh` setting (environment) | Default | Meaning |
 | --- | --- | --- |
@@ -149,6 +157,7 @@ Every mount is a host directory: the stack declares no named Docker volumes, and
 | `/plex` | `CONFIG_ROOT/plex/config/Library/Application Support/Plex Media Server` | ImageMaid: Plex's data, to clean (backed up with Plex's data) |
 | `/plex/Cache` | `CONFIG_ROOT/plex/cache` | ImageMaid: Plex's cache, for its PhotoTranscoder cleanup (not backed up) |
 | `/media` | `MEDIA_PATH` | AURA: saves artwork next to the media (read-write; never backed up) |
+| `/config/tunarr` | `CONFIG_ROOT/tunarr/config` | Tunarr: database (with the Plex token), `settings.json`, channel line-ups, images, search index, logs, and the caches and stream segments left out of backups |
 | `/var/run/docker.sock` (read-only) | the Docker socket | socket-proxy and the Dozzle agent only (allowed exceptions, see below; not backed up) |
 | `/run/secrets/dozzle_cert`, `/run/secrets/dozzle_key` (read-only; Docker secrets) | `CONFIG_ROOT/dozzle/certs/dozzle_cert.pem` and `dozzle_key.pem`, owned by root ([installing.md](installing.md#dozzles-certificate)) | the Dozzle agent (`DOZZLE_CERT`, `DOZZLE_KEY` point at them; not backed up) |
 
@@ -161,7 +170,7 @@ published; autoheal also joins the default network, to reach its webhook.
 | --- | --- |
 | `org.honeybeartech.helios.allow.<rule>` | Lets one service break one policy rule; the value is the reason, and must not be empty. Rules: `image`, `digest`, `latest`, `build`, `privileged`, `no-new-privileges`, `cap-drop`, `cap-add`, `host-network`, `host-pid`, `docker-socket`, `devices`, `healthcheck` ([security.md](security.md#policy)). In use: `socket-proxy` and `dozzle-agent` (`docker-socket`), and `autoheal` (`latest`, since its image publishes no current version tags), as on the sibling stacks; `plex` (`devices`) in `compose.intel.yaml` only, for an Intel GPU's `/dev/dri`. |
 | `org.honeybeartech.helios.backup.skip` | Container paths (comma-separated, exact) that `scripts/backup.sh` never archives and `scripts/restore.sh` refuses to write, even if a backup lists them. In use: `/media`, the cache and `/transcode` for Plex; `/media` and `/kometa` for AURA; `/auraassets` for Kometa; `/plex` and `/plex/Cache` for ImageMaid (each of those is either never backed up or already backed up with the service that owns it). |
-| `org.honeybeartech.helios.backup.exclude` | Paths inside a service's data mounts (comma-separated, exact container paths) that `scripts/backup.sh` leaves out of the mount's archive and `scripts/restore.sh` leaves in place: data the services re-create, too large to copy every night. A path that isn't inside one of the service's data mounts, or contains `..` or a pattern character (`*?[\`), makes both fail before anything stops. In use: Plex's `Metadata` (artwork) and `Media` (preview thumbnails) under `/config/Library/Application Support/Plex Media Server`; `/config/assets` for Kometa. |
+| `org.honeybeartech.helios.backup.exclude` | Paths inside a service's data mounts (comma-separated, exact container paths) that `scripts/backup.sh` leaves out of the mount's archive and `scripts/restore.sh` leaves in place: data the services re-create, too large to copy every night. A path that isn't inside one of the service's data mounts, or contains `..` or a pattern character (`*?[\`), makes both fail before anything stops. In use: Plex's `Metadata` (artwork) and `Media` (preview thumbnails) under `/config/Library/Application Support/Plex Media Server`; `/config/assets` for Kometa; `cache`, `ms-snapshots` (search-index snapshots) and `streams` (segments of streams being played) under `/config/tunarr` for Tunarr. |
 | `autoheal` | `"true"` on every service autoheal may restart when its health check fails (every service except autoheal itself, socket-proxy included). autoheal restarts only containers with this label, so other containers on the host are left alone. |
 | `com.centurylinklabs.watchtower.enable` | `"false"` on every service, so an auto-updater such as Watchtower running on the same host never replaces a pinned version. |
 
@@ -184,13 +193,13 @@ published; autoheal also joins the default network, to reach its webhook.
 
 ## Outbound connections
 
-From the host: the image registries (Docker Hub, GitHub Container Registry, LinuxServer.io's) on
-`docker compose pull`; the media library's storage. From the services: Plex talks to plex.tv for sign-in,
-remote access and metadata (posters, descriptions) and to its metadata providers; Tautulli talks to Plex and,
-for notifications, to whatever services you configure; AURA talks to MediUX for artwork and to Plex; Kometa
-talks to Plex, TMDb and whatever other sources its `config.yml` names; ImageMaid talks to Plex; Kometa Quickstart,
-while it runs, talks to GitHub (Kometa's schemas and defaults), Plex and the services whose credentials it checks.
-The scheduled backup talks to `BACKUP_REMOTE` (rsync, usually over SSH) and `BACKUP_PING_URL`, if they are set.
+From the host: the image registries (Docker Hub, GitHub Container Registry, LinuxServer.io's) on `docker compose pull`;
+the media library's storage. From the services: Plex talks to plex.tv for sign-in, remote access and metadata (posters,
+descriptions) and to its metadata providers; Tautulli talks to Plex and, for notifications, to whatever services you
+configure; AURA talks to MediUX for artwork and to Plex; Kometa talks to Plex, TMDb and whatever other sources its
+`config.yml` names; ImageMaid talks to Plex; Tunarr talks to Plex; Kometa Quickstart, while it runs, talks to GitHub
+(Kometa's schemas and defaults), Plex and the services whose credentials it checks. The scheduled backup talks to
+`BACKUP_REMOTE` (rsync, usually over SSH) and `BACKUP_PING_URL`, if they are set.
 
 ## Release files
 

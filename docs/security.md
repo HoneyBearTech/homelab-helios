@@ -49,7 +49,7 @@ a non-empty reason:
 | `cap-add` | adds a capability outside Docker's default set (adding back one of those only narrows the default) |
 | `host-network` / `host-pid` | uses the host's network or PID namespace |
 | `docker-socket` | mounts the Docker socket |
-| `devices` | maps a host device into the container (a GPU reservation under `deploy.resources` is allowed: Plex's; Plex's `/dev/dri` for an Intel GPU carries the label) |
+| `devices` | maps a host device into the container (a GPU reservation under `deploy.resources` is allowed: Plex's and Tunarr's; Plex's `/dev/dri` for an Intel GPU carries the label) |
 | `healthcheck` | has no health check, or disables it (one defined only in the image isn't visible to the check) |
 
 ## Hardening
@@ -64,19 +64,21 @@ on a host. Each capability added back was proven by starting the image without i
 | plex | `CHOWN`, `DAC_OVERRIDE`, `SETUID`, `SETGID`, `KILL` | no | Its init (s6-overlay) runs as root: it takes ownership of `/config`, reads Plex's `Preferences.xml` (readable only by Plex's user) and removes a stale pid file after an unclean stop, starts Plex as its own user, and signals it to stop (without `KILL`, every stop waits for Docker's timeout and kills Plex). On a read-only root the init ignores `PUID`/`PGID` and runs Plex as uid 911, which doesn't own the data |
 | tautulli | `CHOWN`, `SETUID`, `SETGID`, `KILL` | no | The same init: ownership of `/config`, Tautulli as its own user, a clean stop; writable root for the same reason |
 | aura, kometa, quickstart, imagemaid | none | yes (`/tmp` in memory) | They run as `PUID:PGID` and write only their data directories |
+| tunarr | none | yes (`/tmp`, `/tunarr/dumps` in memory) | Runs as `PUID:PGID` and writes only its data directory. `HOME` is `/tmp`, which allows executing (`exec`): the app unpacks its SQLite library there and loads it. Its search engine won't start unless it can create `/tunarr/dumps` |
 | dozzle-agent | none | yes (`/tmp`, `/data` in memory) | Reads the Docker socket and its certificate and key, all owned by root; writes its address file to `/tmp` and the notification settings the Dozzle hub sends it to `/data`. The hub keeps those settings and sends them again each time it starts (an agent restarted while the hub runs has none until then) |
 | autoheal | none | yes | Only talks to socket-proxy |
 | socket-proxy | none | yes (`/run`, `/tmp` in memory) | Only reads the socket |
 
-Plex's GPU is a device reservation handled by the NVIDIA runtime outside the container, so it needs no
+Plex's and Tunarr's GPU is a device reservation handled by the NVIDIA runtime outside the container, so it needs no
 capability; CI has no GPU, so only the host proves it. The Dozzle agent, autoheal and socket-proxy still run as
 root inside their containers, since their images offer nothing else; without capabilities that root can only
 reach what it owns.
 
 ## What it doesn't protect
 
-- **The services themselves.** A vulnerability in Plex, Tautulli, AURA, Kometa, ImageMaid or Kometa Quickstart is that project's to fix;
-  homelab-helios ships the fixed version once it's released ([dependencies.md](dependencies.md)).
+- **The services themselves.** A vulnerability in Plex, Tautulli, AURA, Kometa, ImageMaid, Kometa Quickstart or Tunarr
+  is that project's to fix; homelab-helios ships the fixed version once it's released
+  ([dependencies.md](dependencies.md)).
 - **Who can watch.** Plex's sign-in, its shared users, its "allowed without authentication" networks and its
   remote access are configured in Plex and stored in its data; deciding them is the operator's job
   ([installing.md](installing.md#running-it-securely)). So is the security of the Plex account that owns the
@@ -87,6 +89,10 @@ reach what it owns.
   is the operator's job. Kometa Quickstart has no login at all: anyone on the LAN can read the tokens in it while
   it runs, so the stack doesn't start it with the others and doesn't restart it after a reboot; running it only
   while it's used, and never beyond the LAN, is the operator's job ([quickstart.md](kometa-quickstart.md)).
+- **Tunarr's port.** Tunarr has no login as this stack runs it: anyone who reaches port 8000 can change its
+  channels and settings, use the Plex access it holds and watch what it streams. Tunarr's web UI has no setting that
+  adds a login. Keeping the port on the LAN, never forwarded, is the operator's job
+  ([installing.md](installing.md#running-it-securely)).
 - **Plex's data, to ImageMaid.** ImageMaid mounts Plex's data directory read-write and deletes images Plex no
   longer uses; a faulty version could delete more. Back up before upgrading it, as for Plex.
 - **The media library.** Plex and AURA mount it read-write: AURA writes artwork into it, and Plex deletes files
@@ -133,6 +139,7 @@ reach what it owns.
 | AURA's Plex token and MediUX token | AURA's data | same |
 | Kometa's Plex token, API keys (TMDb, OMDb, MDBList, Tautulli, Radarr, Sonarr) and notification webhook | `.env` in Kometa's data, mode `600`; Kometa reads it itself, so the values aren't in the container's environment. `kometa/` holds only placeholders, and a test fails the build otherwise | same |
 | ImageMaid's Plex token | ImageMaid's data | same |
+| Tunarr's Plex token | Tunarr's data (its database, in clear text), and so the backups of it | same; never forward 8000 |
 | The Plex token and API keys entered in Kometa Quickstart, and the configs built there | Quickstart's data (SQLite); readable by anyone who reaches port 7171 while it runs, since it has no login | same; never forward 7171 |
 | autoheal's webhook URL | `autoheal.env` (mode `600`, gitignored) | same |
 | The Dozzle agent's key, shared with the Dozzle hub | `CONFIG_ROOT/dozzle/certs/dozzle_key.pem` (root, mode `600`) and a password manager | same, and the stack's backups |

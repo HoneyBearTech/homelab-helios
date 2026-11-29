@@ -121,7 +121,8 @@ docker compose ps
 
 Then sign in to each service: Plex should list its libraries and watch history under the same server name,
 transcode on the GPU, and show up in Plex apps without being added again; Tautulli should show its history and
-reach Plex. Plex rebuilds its cache by itself.
+reach Plex. Plex rebuilds its cache by itself. Tunarr (port 8000, no login) should list its channels and its Plex
+source, and a channel should play; a server with a new address needs the tuner in Plex's Live TV updated.
 
 For an NVIDIA rebuild, check that Plex keeps the GPU through a systemd reload (as apt and unattended-upgrades
 run one):
@@ -129,6 +130,7 @@ run one):
 ```sh
 sudo systemctl daemon-reload
 docker exec plex nvidia-smi -L        # still lists the GPU; "Failed to initialize NVML" means Docker is older than 29.2
+docker exec tunarr nvidia-smi -L      # Tunarr's too
 ```
 
 For Intel or CPU rebuilds, use the corresponding [quick-start setup checks](quick-start.md): verify Intel’s
@@ -143,6 +145,7 @@ render node and override, or CPU operation without a GPU override. NVIDIA’s `n
   puts its overlays and the AURA sets saved for it back on its next run (its overlay originals are in the
   backup); sets applied in AURA directly have to be applied again there; Plex regenerates preview thumbnails in
   its scheduled tasks.
+- **Tunarr's caches, search-index snapshots and stream segments**: left out of backups; Tunarr makes them again.
 - **The media library**: it lives on its own storage, protected there.
 - **Host settings**: the static address, the GPU passthrough, the network share's mount, SSH keys, monitoring
   agents.
