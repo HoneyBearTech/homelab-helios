@@ -286,11 +286,40 @@ def test_fails_when_docker_doesnt_answer(host: Host) -> None:
     assert host.calls() == ["docker info"]
 
 
-def test_fails_when_plex_or_tunarr_doesnt_come_up(host: Host) -> None:
+def test_says_how_to_recover_when_recreating_plex_and_tunarr_fails(host: Host) -> None:
     host.device("0000:01:00.0", INTEL, "i915")
     result = host.run(COMPOSE_FILE=f"compose.yaml:{LINK}", FAKE_UP_EXIT="1")
     assert result.returncode == 1
     assert host.calls() == ["docker info", UP]
+    assert "run `docker compose up -d plex tunarr` here" in result.stderr
+    # The link has moved, so running the script again doesn't recreate them: that command is the way back.
+    again = host.run(COMPOSE_FILE=f"compose.yaml:{LINK}")
+    assert again.returncode == 0, again.stderr
+    assert host.calls() == ["docker info", UP]
+
+
+@pytest.mark.parametrize(
+    ("ids", "driver", "warns"),
+    [(INTEL, "i915", True), (NVIDIA, "vfio-pci", True), (NVIDIA, "nvidia", False)],
+)
+def test_warns_when_tunarr_is_recreated_without_the_nvidia_gpu(
+    host: Host, ids: tuple[str, str], driver: str, *, warns: bool
+) -> None:
+    (host.dir / LINK).symlink_to("compose.cpu.yaml" if driver == "nvidia" else "compose.gpu.yaml")
+    host.device("0000:01:00.0", ids, driver)
+    result = host.run(COMPOSE_FILE=f"compose.yaml:{LINK}")
+    assert result.returncode == 0, result.stderr
+    assert host.calls() == ["docker info", UP]
+    assert ('set to "Nvidia (CUDA)" won\'t play' in result.stderr) is warns
+    assert ('switched to "Software (no GPU)"' in result.stderr) is warns
+
+
+def test_no_tunarr_warning_when_nothing_is_recreated(host: Host) -> None:
+    (host.dir / LINK).symlink_to("compose.intel.yaml")
+    host.device("0000:01:00.0", INTEL, "i915")
+    result = host.run(COMPOSE_FILE=f"compose.yaml:{LINK}")
+    assert result.returncode == 0, result.stderr
+    assert "Nvidia (CUDA)" not in result.stderr
 
 
 # A GPU for the Argus agent tests, as (ids, driver), and the override the link points at for it.

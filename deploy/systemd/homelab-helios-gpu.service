@@ -1,5 +1,7 @@
 # Runs scripts/select-gpu.sh once at every boot: points Plex and Tunarr at the GPU the host has now (NVIDIA, Intel or
-# none; Tunarr uses only NVIDIA) and recreates them when that changed, keeps the Argus agent's GPU profile (`gpu` for
+# none) and recreates them when that changed (Tunarr uses only NVIDIA: without it, its channels play only with a
+# "Software (no GPU)" transcoding config, and the script warns in the journal), keeps the Argus agent's GPU profile
+# (`gpu` for
 # its NVIDIA GPU exporter, `intel-gpu` for its Intel one) on that GPU, and records the GPU chosen as the metric
 # homelab_gpu_selected{vendor=...} for Argus. For a host whose GPU can change between boots (a VM that fails over to
 # another hypervisor). A systemd user unit, like the backup's: install it for the user who runs the stack, with
