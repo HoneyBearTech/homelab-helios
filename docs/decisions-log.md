@@ -5,6 +5,23 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-11-29: no Stream path step for Tunarr
+
+Job `tunarr-stream-path-docs` (#109). Corrects the entry below: "streams in
+Direct mode (Settings → Plex → Stream path)".
+
+**Decision.** The docs tell operators there is nothing to set for Tunarr to read
+files from `/media`, and point to the Plex source's Path Replacements (Settings →
+Sources) for setups where Plex and Tunarr see files at different paths.
+
+**Why.** Tunarr 2026.11.3 has no Plex settings tab or Stream path setting; it
+reads a file from disk whenever the path Plex reports exists in its container,
+and otherwise downloads it from Plex. On Helios, after #108, a test transcode
+read the `/media/...` file directly and finished cleanly.
+
+**Not done.** Editing the #108 plan, pass-map entry and decision above: they
+record that job as it was; this entry corrects them.
+
 ## 2026-11-29: Tunarr reads the media library, read-only
 
 Job `tunarr-direct-media` (#108). Replaces "No media mount (it streams through

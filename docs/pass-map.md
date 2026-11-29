@@ -5,6 +5,15 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-11-29: `tunarr-stream-path-docs`
+
+Corrected Tunarr's setup steps from #108: Tunarr 2026.11.3 has no "Settings →
+Plex → Stream path" setting. It reads a file from disk by itself when the path
+Plex reports exists in its container (checked on Helios: a test transcode opened
+the `/media/...` file directly). `docs/installing.md`, `docs/quick-start.md` and
+the changelog now say there's nothing to set, and where Path Replacements are for
+differing paths. Docs only; security review and audit clear. (#109)
+
 ## 2026-11-29: `tunarr-direct-media`
 
 Tunarr's channels didn't play: Plex 1.43.5 answers Tunarr's file downloads with
