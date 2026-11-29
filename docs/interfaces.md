@@ -14,8 +14,8 @@ setting marked required stops `docker compose` with an error naming it when it's
 | --- | --- | --- | --- |
 | `COMPOSE_FILE` | no | `compose.yaml:compose.gpu.yaml` | Read by Docker Compose itself: set it on a host with a GPU so Plex uses it: `compose.gpu.yaml` (NVIDIA, for Tunarr too), `compose.intel.yaml` (Intel), or `compose.host-gpu.yaml` where `scripts/select-gpu.sh` picks one at boot ([GPU](#gpu)). |
 | `TZ` | yes | `Etc/UTC` | Time zone (tz database name) for logs and schedules. |
-| `PUID`, `PGID` | yes | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library and their data directories (Tunarr uses only its own data, not the library). |
-| `MEDIA_PATH` | yes | `/srv/media` | Host path of the media library, mounted read-write into Plex and AURA. Never backed up by this stack. |
+| `PUID`, `PGID` | yes | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library and their data directories (Tunarr only reads the library, and writes only its data directory). |
+| `MEDIA_PATH` | yes | `/srv/media` | Host path of the media library, mounted read-write into Plex and AURA and read-only into Tunarr. Never backed up by this stack. |
 | `CONFIG_ROOT` | yes | `/srv/config` | Host directory every app keeps its data in: `CONFIG_ROOT/<app>/config` (`<app>` is the service's name) at the app's data path, and the app's other folders beside it as `CONFIG_ROOT/<app>/<purpose>` (Plex's `cache` and `transcode`, never backed up). Never inside `/var/lib/docker/volumes`: a volume prune deletes data kept there ([installing.md](installing.md#where-data-lives)). |
 | `KOMETA_TIMES` | no | `07:30` | When Kometa runs each day (`HH:MM`, comma-separated). Keep it clear of the nightly backup. |
 | `IMAGEMAID_SCHEDULE` | yes | `22:00\|weekly(sunday)` | When ImageMaid runs, in its own schedule syntax. |
@@ -169,6 +169,7 @@ Every mount is a host directory: the stack declares no named Docker volumes, and
 | `/plex` | `CONFIG_ROOT/plex/config/Library/Application Support/Plex Media Server` | ImageMaid: Plex's data, to clean (backed up with Plex's data) |
 | `/plex/Cache` | `CONFIG_ROOT/plex/cache` | ImageMaid: Plex's cache, for its PhotoTranscoder cleanup (not backed up) |
 | `/media` | `MEDIA_PATH` | AURA: saves artwork next to the media (read-write; never backed up) |
+| `/media` (read-only) | `MEDIA_PATH` | Tunarr: reads the media files it streams (never backed up: backups copy read-write mounts only) |
 | `/config/tunarr` | `CONFIG_ROOT/tunarr/config` | Tunarr: database (with the Plex token), `settings.json`, channel line-ups, images, search index, logs, and the caches and stream segments left out of backups |
 | `/var/run/docker.sock` (read-only) | the Docker socket | socket-proxy and the Dozzle agent only (allowed exceptions, see below; not backed up) |
 | `/run/secrets/dozzle_cert`, `/run/secrets/dozzle_key` (read-only; Docker secrets) | `CONFIG_ROOT/dozzle/certs/dozzle_cert.pem` and `dozzle_key.pem`, owned by root ([installing.md](installing.md#dozzles-certificate)) | the Dozzle agent (`DOZZLE_CERT`, `DOZZLE_KEY` point at them; not backed up) |

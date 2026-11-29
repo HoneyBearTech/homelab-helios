@@ -113,8 +113,8 @@ Settings come from `.env` (template [`.env.example`](.env.example)), which holds
 | Setting | Default in `.env.example` | Meaning |
 | --- | --- | --- |
 | `TZ` | `Etc/UTC` | Time zone |
-| `PUID`, `PGID` | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library and their data directories (Tunarr uses only its own data) |
-| `MEDIA_PATH` | `/srv/media` | The media library, mounted read-write into Plex and AURA (never backed up by this stack) |
+| `PUID`, `PGID` | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library and their data directories (Tunarr only reads the library) |
+| `MEDIA_PATH` | `/srv/media` | The media library, mounted read-write into Plex and AURA and read-only into Tunarr (never backed up by this stack) |
 | `CONFIG_ROOT` | `/srv/config` | Where every app keeps its data: `CONFIG_ROOT/<app>/config` (settings, database, tokens) and the app's other folders beside it, such as Plex's cache and transcode directory (not backed up). Never inside `/var/lib/docker/volumes` ([why](docs/installing.md#where-data-lives)) |
 | `UMASK` | `002` | File-creation mask for Plex and Tautulli |
 | `IMAGEMAID_SCHEDULE` | `22:00\|weekly(sunday)` | ImageMaid schedule |
@@ -137,12 +137,13 @@ Ports, volumes and labels: [docs/interfaces.md](docs/interfaces.md). Operations:
 - Tunarr's port 8000 must not be forwarded or exposed beyond the LAN. Without its optional login (`tunarr.env`,
   template [`tunarr.env.example`](tunarr.env.example)), anyone who reaches it can change any setting, including the
   `ffmpeg` and `ffprobe` paths, which lets them run commands inside its container as `PUID`; read the Plex token it
-  holds (full control of that Plex server); and reach the other services on the stack's network from inside the
-  container. The hardening still gives no access to the host (no capabilities, a read-only image, no Docker socket,
-  no host folder but its data). The login leaves the tuner, streams, channel list, guide and artwork open
+  holds (full control of that Plex server); read the media library's files (read-only); and reach the other services
+  on the stack's network from inside the container. The hardening still limits what they get of the host (no
+  capabilities, a read-only image, no Docker socket, no host folder but its data and the library, the library
+  read-only). The login leaves the tuner, streams, channel list, guide and artwork open
   ([docs/security.md](docs/security.md#tunarrs-login)).
 - Plex and AURA can write to the media library (AURA saves artwork there; Plex deletes files if you allow media
-  deletion). Keep snapshots of it on the storage that holds it; this stack never backs it up.
+  deletion); Tunarr only reads it. Keep snapshots of it on the storage that holds it; this stack never backs it up.
 - Plex uses an NVIDIA device reservation or Intel’s `/dev/dri` device mapping, and Tunarr the NVIDIA reservation;
   none of them requires privileged mode.
 - Secrets (Plex and MediUX tokens, Kometa's API keys, logins) live in each service's data, or in a gitignored

@@ -65,7 +65,7 @@ on a host. Each capability added back was proven by starting the image without i
 | plex | `CHOWN`, `DAC_OVERRIDE`, `SETUID`, `SETGID`, `KILL` | no | Its init (s6-overlay) runs as root: it takes ownership of `/config`, reads Plex's `Preferences.xml` (readable only by Plex's user) and removes a stale pid file after an unclean stop, starts Plex as its own user, and signals it to stop (without `KILL`, every stop waits for Docker's timeout and kills Plex). On a read-only root the init ignores `PUID`/`PGID` and runs Plex as uid 911, which doesn't own the data |
 | tautulli | `CHOWN`, `SETUID`, `SETGID`, `KILL` | no | The same init: ownership of `/config`, Tautulli as its own user, a clean stop; writable root for the same reason |
 | aura, kometa, quickstart, imagemaid | none | yes (`/tmp` in memory) | They run as `PUID:PGID` and write only their data directories |
-| tunarr | none | yes (`/tmp`, `/tunarr/dumps` in memory) | Runs as `PUID:PGID` and writes only its data directory. `HOME` is `/tmp` (capped at 1 GB), which allows executing (`exec`): the app unpacks its SQLite library there and loads it. So a file written to `/tmp` can be run; the [optional login](#tunarrs-login) is what keeps others on the LAN from getting that far. Its search engine won't start unless it can create `/tunarr/dumps` |
+| tunarr | none | yes (`/tmp`, `/tunarr/dumps` in memory) | Runs as `PUID:PGID` and writes only its data directory; it reads the media library, mounted read-only at `/media`, to stream the files. `HOME` is `/tmp` (capped at 1 GB), which allows executing (`exec`): the app unpacks its SQLite library there and loads it. So a file written to `/tmp` can be run; the [optional login](#tunarrs-login) is what keeps others on the LAN from getting that far. Its search engine won't start unless it can create `/tunarr/dumps` |
 | dozzle-agent | none | yes (`/tmp`, `/data` in memory) | Reads the Docker socket and its certificate and key, all owned by root; writes its address file to `/tmp` and the notification settings the Dozzle hub sends it to `/data`. The hub keeps those settings and sends them again each time it starts (an agent restarted while the hub runs has none until then) |
 | autoheal | none | yes | Only talks to socket-proxy |
 | socket-proxy | none | yes (`/run`, `/tmp` in memory) | Only reads the socket |
@@ -99,7 +99,7 @@ reach what it owns.
 - **The media library.** Plex and AURA mount it read-write: AURA writes artwork into it, and Plex deletes files
   when its "allow media deletion" option is on. A faulty version or a compromised service could change or delete
   files; only snapshots on the storage that holds the library protect against that, and this stack never backs
-  it up.
+  it up. Tunarr mounts it read-only: it can read the files, not change or delete them.
 - **Dozzle's access to Docker.** The Dozzle agent needs the Docker socket to read logs; read-only mounting
   doesn't limit the Docker API, so any Dozzle that the agent accepts, and anyone who can use that Dozzle's web UI,
   can see every container's logs. The agent accepts only a Dozzle that presents its own certificate and key, never
@@ -138,14 +138,15 @@ Without the optional login, anyone who can reach port 8000 can:
 - change any Tunarr setting, including the paths of the `ffmpeg` and `ffprobe` programs it runs, which lets them run
   commands inside the container as `PUID:PGID`;
 - read the Plex token Tunarr holds, which gives full control of that Plex server;
+- read the media library's files, which Tunarr mounts read-only: nothing can be changed or deleted through that mount;
 - from inside the container, reach the other services on the stack's network: Plex, Tautulli, AURA and, while it
   runs, Kometa Quickstart.
 
 The [hardening](#hardening) still limits what those commands get: the container has no Linux capabilities and can't
 gain privileges, its image is read-only (they can write its data directory and its temporary files), and it mounts
-neither the Docker socket, the media library nor any other host folder than its own data, so it gives no access to
-the host. It doesn't limit what Tunarr itself can do with the Plex token, or what the container reaches over the
-network.
+no Docker socket and no host folder other than its own data and the media library, the library read-only, so it gives
+no access to the rest of the host. It doesn't limit what Tunarr itself can do with the Plex token, or what the
+container reaches over the network.
 
 To turn the login on, set both `TUNARR_BASIC_AUTH_USER` and `TUNARR_BASIC_AUTH_PASSWORD` in `tunarr.env` (template
 [`tunarr.env.example`](../tunarr.env.example), mode `600`, gitignored) and run `docker compose up -d tunarr`. It's

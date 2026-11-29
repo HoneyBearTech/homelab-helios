@@ -115,7 +115,9 @@ Pass ([requirements](installing.md#requirements)). These are operator instructio
    ```
 
    Complete AURA's local web UI setup, connecting it to Plex and MediUX. In Tunarr's web UI (port 8000: LAN only,
-   and turn on its [optional login](installing.md#tunarr)), add Plex as a media source, on an NVIDIA host set its transcoding config to **Nvidia (CUDA)**, and make
+   and turn on its [optional login](installing.md#tunarr)), add Plex as a media source, set **Settings → Plex →
+   Stream path** to **Direct** (without it no channel plays), on an NVIDIA host set its transcoding config to
+   **Nvidia (CUDA)**, and make
    channels; to watch them in Plex, add the tuner in Live TV & DVR (needs a Plex Pass) by its address,
    `http://<server>:8000` ([Tunarr](installing.md#tunarr)). Quickstart remains an optional,
    on-demand tool ([Kometa Quickstart](kometa-quickstart.md)). Keep all service data private: it holds tokens.

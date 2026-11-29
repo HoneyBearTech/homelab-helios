@@ -130,10 +130,12 @@ services:
       - ${CONFIG_ROOT:?set CONFIG_ROOT in .env}/tautulli/config:/config
 
   # Live TV channels built from the Plex library, offered as an HDHomeRun tuner (Plex's Live TV adds it by
-  # address) and as M3U and XMLTV links. It reads Plex through Plex's API with a token entered in its own web UI, so
-  # it mounts no media. Without the optional login (tunarr.env), anyone who reaches port 8000 can change any
-  # setting, the ffmpeg path included (so run commands in the container), and read the Plex token Tunarr holds: the
-  # port must not be exposed beyond the LAN (docs/security.md). Updated by hand, like Plex (docs/dependencies.md).
+  # address) and as M3U and XMLTV links. It reads Plex through Plex's API with a token entered in its own web UI, and
+  # reads the media library, mounted read-only, to stream the files directly, because Plex refuses Tunarr's downloads.
+  # Without the optional login (tunarr.env), anyone who reaches port 8000 can change any setting, the ffmpeg path
+  # included (so run commands in the container), read the Plex token Tunarr holds and read the library files
+  # (read-only): the port must not be exposed beyond the LAN (docs/security.md). Updated by hand, like Plex
+  # (docs/dependencies.md).
   tunarr:
     <<: *hardened
     image: chrisbenincasa/tunarr:2026.11.3@sha256:2652fda0d1058975e586916c32943562dd846cc13416fec727ac7aee181825d9
@@ -181,6 +183,14 @@ services:
       - "8000:8000"
     volumes:
       - ${CONFIG_ROOT:?set CONFIG_ROOT in .env}/tunarr/config:/config/tunarr
+      # At Plex's path, so the paths Plex reports open here. Read-only also keeps it out of backups (they copy
+      # read-write mounts only), so it needs no backup.skip label. Long syntax: in the short one, older Compose
+      # releases read the colons inside ${...:?...} as separators when they don't fill in variables (the smoke test's
+      # `config --no-interpolate`), and with `:ro` that is one colon too many.
+      - type: bind
+        source: ${MEDIA_PATH:?set MEDIA_PATH in .env}
+        target: /media
+        read_only: true
 
   # MediUX's artwork manager: browse artwork sets and apply them to Plex, saving artwork next to the media or
   # writing sets for Kometa. The media is mounted at the same path as in Plex, as AURA requires.

@@ -5,6 +5,45 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-11-29: Tunarr reads the media library, read-only
+
+Job `tunarr-direct-media` (#108). Replaces "No media mount (it streams through
+Plex)" in the entry below.
+
+**Decision.** Tunarr mounts the media library at `/media`, read-only, and
+streams in Direct mode (Settings → Plex → Stream path), reading the files itself
+instead of downloading them from Plex. No backup-skip label for that mount.
+
+**Why.** Plex 1.43.5 answers Tunarr's downloads (`/library/parts/...`) with HTTP
+500: it treats each one as a playback session from an unknown player, finds no
+way to play the file for it, and fails, so every channel stopped at Tunarr's
+error screen. Direct mode opens the path Plex reports, which only works with the
+library at Plex's own path. Read-only because Tunarr only reads. The backup and
+restore scripts handle read-write mounts only (`data_mounts` in
+`scripts/lib.sh`), so a read-only mount is already left alone; a skip label
+would also break the smoke test, which writes a marker into every skipped
+folder. The new exposure (with Tunarr's login off, whoever can change its
+settings can also read the library files) is small next to what that person
+already has (commands in the container, Plex's token) and is documented; the
+login closes it. The mount is in Compose's long syntax: in the short one, the
+CI smoke test's `config --no-interpolate` (on the runner's older Compose) read
+the colons inside `${MEDIA_PATH:?...}` as separators and failed on `:ro`.
+
+**Not done.** Waiting for a Plex fix (no published report found; Direct mode
+keeps working either way). A path mapping for libraries outside `/media` (none
+on Helios). Tunarr's habit of writing the Plex token into its error logs: on the
+roadmap.
+
+**Declined findings.**
+- A backup-skip label for Tunarr's `/media` (in the first draft of the plan):
+  not needed, and it breaks the smoke test (above). Dropped before approval.
+- The new media-mount test recognises only `${MEDIA_PATH...}` sources, so a
+  mount written another way would slip past it: such a source already fails
+  `test_each_apps_data_mounts_come_from_config_root`, which allows only
+  `CONFIG_ROOT`, the media path, the Docker socket and `kometa/` files.
+- The mount is read-only but not recursively: no mount is nested under the
+  library, so there is nothing for it to miss.
+
 ## 2026-11-29: add Tunarr
 
 Job `tunarr` (#106).

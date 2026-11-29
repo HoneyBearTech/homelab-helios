@@ -125,7 +125,7 @@ beside it, `CONFIG_ROOT/<app>/<purpose>`. The media library stays where `MEDIA_P
 
 | What | Where on the host | In the container |
 | --- | --- | --- |
-| The media library | `MEDIA_PATH` | `/media` (Plex and AURA) |
+| The media library | `MEDIA_PATH` | `/media` (Plex and AURA; Tunarr read-only) |
 | Plex's database, metadata and settings | `CONFIG_ROOT/plex/config` | `/config` |
 | Plex's cache | `CONFIG_ROOT/plex/cache` | Plex's `Cache` directory under `/config` |
 | Plex's transcodes in progress | `CONFIG_ROOT/plex/transcode` | `/transcode` |
@@ -257,8 +257,9 @@ Stream segments are written there too (`streams/`; at each start Tunarr removes 
 left there), so leave room on that disk.
 
 **Login (optional, recommended).** Without one, anyone who reaches port 8000 can change any setting (and so run
-commands in Tunarr's container), read the Plex token you give it and reach the stack's network from it
-([security.md](security.md#tunarrs-login)). To turn it on, copy the template, set **both** values and recreate Tunarr:
+commands in Tunarr's container), read the Plex token you give it, read the media library's files (read-only) and
+reach the stack's network from it ([security.md](security.md#tunarrs-login)). To turn it on, copy the template, set
+**both** values and recreate Tunarr:
 
 ```sh
 cp tunarr.env.example tunarr.env && chmod 600 tunarr.env    # then edit it
@@ -270,13 +271,17 @@ login ([which routes](security.md#tunarrs-login)).
 
 Once it's up, open its web UI on port 8000 (keep the port on the [LAN only](#running-it-securely)):
 
-1. **Add Plex** as a media source (Media Sources). It mounts no media and streams through Plex's API, with the token
-   you give it there; on the stack's network Plex is at `http://plex:32400`. Then enable the libraries to use.
-2. **On an NVIDIA host, turn the GPU on**: in Transcoding Configs, set the config's hardware acceleration to
+1. **Add Plex** as a media source (Media Sources). Tunarr reads Plex's libraries through its API, with the token you
+   give it there; on the stack's network Plex is at `http://plex:32400`. Then enable the libraries to use.
+2. **Set the stream path to Direct**: in **Settings → Plex**, set **Stream path** to **Direct** and save. Plex answers
+   Tunarr's file downloads with an error (HTTP 500), so without this no channel plays. Tunarr then reads each file
+   itself from the media library, mounted read-only at `/media`, at the path Plex reports: Plex's libraries must be
+   under `/media`.
+3. **On an NVIDIA host, turn the GPU on**: in Transcoding Configs, set the config's hardware acceleration to
    **Nvidia (CUDA)**; the default, **Software (no GPU)**, uses the CPU even with the GPU in the container. A CUDA
    config doesn't fall back: without the GPU (an Intel or CPU boot) its channels don't play until it's set back.
-3. **Make channels.**
-4. **Add the tuner to Plex** (optional; Plex's Live TV & DVR needs a Plex Pass): in Plex's settings, under Live TV &
+4. **Make channels.**
+5. **Add the tuner to Plex** (optional; Plex's Live TV & DVR needs a Plex Pass): in Plex's settings, under Live TV &
    DVR, set up a device by its address, `http://<server>:8000`, and for the guide use
    `http://<server>:8000/api/xmltv.xml`. Other players load `http://<server>:8000/api/channels.m3u` and the same
    guide. Network discovery doesn't find the tuner: it isn't published.
@@ -310,9 +315,10 @@ Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.m
 - **Tunarr's port 8000** is published on all the host's interfaces, like the others: it must not be forwarded or
   exposed beyond the LAN. Without the optional login (`tunarr.env`), anyone who reaches it can change any setting,
   including the `ffmpeg` and `ffprobe` paths, which lets them run commands inside the container as `PUID`; read the
-  Plex token Tunarr holds (full control of that Plex server); and reach the other services on the stack's network
-  from inside the container. The hardening still gives no access to the host: no capabilities, a read-only image, no
-  Docker socket, and no host folder but Tunarr's data ([security.md](security.md#tunarrs-login)).
+  Plex token Tunarr holds (full control of that Plex server); read the media library's files (read-only); and reach
+  the other services on the stack's network from inside the container. The hardening still limits what they get of the
+  host: no capabilities, a read-only image, no Docker socket, and no host folder but Tunarr's data and the media
+  library, the library read-only ([security.md](security.md#tunarrs-login)).
 - **The Dozzle agent can read every container's logs and, through the Docker socket, control Docker**, for any
   Dozzle that connects to it with its certificate and key ([Dozzle's certificate](#dozzles-certificate)). Keep the
   key secret, and the agent's port (7007) on the LAN only.
@@ -320,7 +326,8 @@ Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.m
   demand, stop it after, never forward port 7171 ([quickstart.md](kometa-quickstart.md)).
 - **Protect the media library.** Plex and AURA mount it read-write: AURA writes artwork into it, and Plex
   deletes files when its "allow media deletion" option is on and someone deletes from a Plex app. Leave that
-  option off unless you need it, and keep snapshots on the storage that holds the library.
+  option off unless you need it, and keep snapshots on the storage that holds the library. Tunarr mounts it
+  read-only.
 - **Use the matching GPU override.** Plex uses an NVIDIA device reservation or Intel’s `/dev/dri` device
   mapping, and Tunarr the NVIDIA reservation; never run either privileged to reach the GPU.
 - Keep `.env` at mode `600`; it holds no secrets by design, but it describes your host. `plex.env` holds the

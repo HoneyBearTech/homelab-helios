@@ -37,18 +37,29 @@ def compose() -> dict:
     return yaml.safe_load(read("compose.yaml"))
 
 
-def mounts(service: dict) -> list[tuple[str, str]]:
-    """(source, target) of each of a service's mounts, short or long syntax, without a trailing :ro."""
+def mounts_with_mode(service: dict) -> list[tuple[str, str, bool]]:
+    """(source, target, read-only) of each of a service's mounts, short or long syntax."""
     result = []
     for volume in service.get("volumes") or []:
         if isinstance(volume, dict):
-            result.append((volume["source"], volume["target"]))
+            result.append((volume["source"], volume["target"], volume.get("read_only") is True))
         else:
             # A ${VAR:?message} in the source has colons of its own: split after its closing brace.
             start = volume.find("}") + 1
             source, _, rest = volume[start:].partition(":")
-            result.append((volume[:start] + source, rest.split(":")[0]))
+            target, _, options = rest.partition(":")
+            result.append((volume[:start] + source, target, "ro" in options.split(",")))
     return result
+
+
+def mounts(service: dict) -> list[tuple[str, str]]:
+    """(source, target) of each of a service's mounts, whatever its mode."""
+    return [(source, target) for source, target, _ in mounts_with_mode(service)]
+
+
+def media_mounts(service: dict) -> list[tuple[str, bool]]:
+    """(target, read-only) of each of a service's mounts of the media library or a folder in it."""
+    return [(target, ro) for source, target, ro in mounts_with_mode(service) if source.startswith("${MEDIA_PATH")]
 
 
 def test_every_setting_is_in_env_example_and_interfaces() -> None:
@@ -99,6 +110,21 @@ def test_every_service_with_data_is_listed_and_nothing_else_mounts_a_host_path()
             assert name in DATA_MOUNTS, f"{name} mounts {target} from {source}: add it to DATA_MOUNTS"
 
 
+def test_tunarr_only_reads_the_media_library() -> None:
+    assert media_mounts(compose()["services"]["tunarr"]) == [("/media", True)]
+
+
+def test_every_writable_media_mount_is_left_out_of_backups() -> None:
+    # A backup copies read-write mounts only (scripts/lib.sh, data_mounts), so a writable one needs the skip label.
+    services = compose()["services"]
+    assert any(media_mounts(service) for service in services.values())
+    for name, service in services.items():
+        label = (service.get("labels") or {}).get("org.honeybeartech.helios.backup.skip", "")
+        skipped = {path.strip() for path in label.split(",")}
+        for target, read_only in media_mounts(service):
+            assert read_only or target in skipped, f"{name} mounts the media library writable at {target}"
+
+
 def test_no_named_volumes() -> None:
     config = compose()
     assert "volumes" not in config
@@ -132,6 +158,8 @@ def test_mounts_parses_both_syntaxes() -> None:
             "./kometa/x.yml:/config/x.yml:ro",
             "/var/run/docker.sock:/var/run/docker.sock:ro",
             {"type": "bind", "source": "/src", "target": "/dst"},
+            {"type": "bind", "source": "/src", "target": "/ro", "read_only": True},
+            "${MEDIA_PATH:?set MEDIA_PATH in .env}:/media:ro,z",
         ],
     }
     assert mounts(service) == [
@@ -139,4 +167,7 @@ def test_mounts_parses_both_syntaxes() -> None:
         ("./kometa/x.yml", "/config/x.yml"),
         ("/var/run/docker.sock", "/var/run/docker.sock"),
         ("/src", "/dst"),
+        ("/src", "/ro"),
+        ("${MEDIA_PATH:?set MEDIA_PATH in .env}", "/media"),
     ]
+    assert [ro for _, _, ro in mounts_with_mode(service)] == [False, True, True, False, True, True]
