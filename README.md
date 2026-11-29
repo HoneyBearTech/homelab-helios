@@ -36,6 +36,9 @@ From their upstream images ([architecture](docs/architecture.md), ports in [inte
 
 - **Plex Media Server**: serves the media library to Plex apps, transcoding on NVIDIA (NVENC/NVDEC), Intel (Quick Sync / VA-API) or the CPU
 - **Tautulli**: watches Plex: activity, history, statistics and notifications
+- **Tunarr**: builds live-TV channels from the Plex library, which Plex's Live TV adds as a tuner and other players
+  load as M3U and XMLTV links; transcodes on NVIDIA, or on the CPU only with a **Software (no GPU)** config (with
+  **Nvidia (CUDA)** and no NVIDIA GPU, channels don't play) ([setup](docs/installing.md#tunarr))
 - **AURA** (MediUX): browses MediUX artwork sets and applies them to Plex, saving artwork next to the media or
   handing sets to Kometa
 - **Kometa**: builds Plex collections and overlays and applies artwork and metadata, once a day; its
@@ -53,8 +56,8 @@ Every service has a health check. autoheal watches every service except itself: 
 lacks the `autoheal: "true"` label. Every image is pinned by digest and tag for
 `linux/amd64`; autoheal uses `latest` under a documented policy exception rather
 than a version tag. New versions arrive as Renovate pull requests, which merge
-automatically once every required CI check passes (after a three-day wait); Plex is the exception and is updated
-by hand.
+automatically once every required CI check passes (after a three-day wait); Plex and Tunarr are the exceptions and
+are updated by hand.
 The maintainer's server follows `main`: a pull agent there applies each merge within a couple of minutes
 ([upgrading](docs/upgrading.md#following-main)). Nothing updates from a registry tag by itself: what runs is always a
 commit in `main`.
@@ -75,7 +78,9 @@ When adopting configured services, back up and migrate their data first; preserv
 existing credentials instead of re-claiming Plex ([installing](docs/installing.md#installing)). NVIDIA hardware
 transcoding needs its driver, Container Toolkit 1.18+, Docker Engine 29.2+ and a Plex Pass; Intel needs its kernel
 driver/firmware and a Plex Pass. CPU operation needs no GPU override
-([requirements](docs/installing.md#requirements)).
+([requirements](docs/installing.md#requirements)). Tunarr uses only the NVIDIA GPU, once its transcoding config says
+so. With the Intel override or none, it transcodes on the CPU only with a **Software (no GPU)** config; with
+**Nvidia (CUDA)** and no NVIDIA GPU, channels don't play ([Tunarr](docs/installing.md#tunarr)).
 
 ## Repository layout
 
@@ -108,7 +113,7 @@ Settings come from `.env` (template [`.env.example`](.env.example)), which holds
 | Setting | Default in `.env.example` | Meaning |
 | --- | --- | --- |
 | `TZ` | `Etc/UTC` | Time zone |
-| `PUID`, `PGID` | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid and Quickstart run as; must be able to read and write the media library |
+| `PUID`, `PGID` | `1000` | User and group Plex, Tautulli, AURA, Kometa, ImageMaid, Quickstart and Tunarr run as; must be able to read and write the media library and their data directories (Tunarr uses only its own data) |
 | `MEDIA_PATH` | `/srv/media` | The media library, mounted read-write into Plex and AURA (never backed up by this stack) |
 | `CONFIG_ROOT` | `/srv/config` | Where every app keeps its data: `CONFIG_ROOT/<app>/config` (settings, database, tokens) and the app's other folders beside it, such as Plex's cache and transcode directory (not backed up). Never inside `/var/lib/docker/volumes` ([why](docs/installing.md#where-data-lives)) |
 | `UMASK` | `002` | File-creation mask for Plex and Tautulli |
@@ -127,13 +132,21 @@ Ports, volumes and labels: [docs/interfaces.md](docs/interfaces.md). Operations:
 - Decide deliberately whether Plex's remote access is on. If it is, Plex is reachable from the internet: use a
   strong password and two-factor authentication on the Plex account that owns the server, share libraries only
   with accounts you know, and keep Plex's "allowed without authentication" networks to the LAN or empty.
-- Keep the other web UIs (Tautulli's, AURA's) on your LAN, behind a reverse proxy with access lists, and turn on
-  Tautulli's login. Docker-published ports bypass host firewalls such as `ufw`.
+- Keep the other web UIs (Tautulli's, AURA's) on your LAN, behind a reverse proxy with access lists, and
+  turn on Tautulli's login. Docker-published ports bypass host firewalls such as `ufw`.
+- Tunarr's port 8000 must not be forwarded or exposed beyond the LAN. Without its optional login (`tunarr.env`,
+  template [`tunarr.env.example`](tunarr.env.example)), anyone who reaches it can change any setting, including the
+  `ffmpeg` and `ffprobe` paths, which lets them run commands inside its container as `PUID`; read the Plex token it
+  holds (full control of that Plex server); and reach the other services on the stack's network from inside the
+  container. The hardening still gives no access to the host (no capabilities, a read-only image, no Docker socket,
+  no host folder but its data). The login leaves the tuner, streams, channel list, guide and artwork open
+  ([docs/security.md](docs/security.md#tunarrs-login)).
 - Plex and AURA can write to the media library (AURA saves artwork there; Plex deletes files if you allow media
   deletion). Keep snapshots of it on the storage that holds it; this stack never backs it up.
-- Plex uses an NVIDIA device reservation or Intel’s `/dev/dri` device mapping; neither requires privileged mode.
-- Secrets (Plex and MediUX tokens, Kometa's API keys, logins) live only in each service's data, never in this repository
-  or `.env`. Backups contain them, and Plex's and Tautulli's viewing history: keep them private and off the host, and
+- Plex uses an NVIDIA device reservation or Intel’s `/dev/dri` device mapping, and Tunarr the NVIDIA reservation;
+  none of them requires privileged mode.
+- Secrets (Plex and MediUX tokens, Kometa's API keys, logins) live in each service's data, or in a gitignored
+  `<service>.env` (Plex's claim token, Tunarr's login, autoheal's webhook), never in this repository or `.env`. Backups contain them, and Plex's and Tautulli's viewing history: keep them private and off the host, and
   encrypt the copy that leaves it (`BACKUP_AGE_RECIPIENT`).
 - The Dozzle agent reads logs through the Docker socket: it accepts only a Dozzle hub with the certificate and key
   you made for them, never the pair built into every Dozzle image

@@ -69,6 +69,14 @@
       ],
       "automerge": false,
       "groupName": null
+    },
+    {
+      "description": "Tunarr is updated by hand: its database can't always be rolled back after an upgrade, so each upgrade gets its own pull request and a backup before it's merged. Never merged automatically, and kept out of the update group, because a group merges automatically only when every update in it may.",
+      "matchPackageNames": [
+        "chrisbenincasa/tunarr"
+      ],
+      "automerge": false,
+      "groupName": null
     }
   ],
   "schedule": [

@@ -30,7 +30,7 @@ Pass ([requirements](installing.md#requirements)). These are operator instructio
 
    ```sh
    CONFIG_ROOT=$(sed -n 's/^CONFIG_ROOT=//p' .env) && mkdir -p "$CONFIG_ROOT"/plex/{config,cache,transcode} \
-     "$CONFIG_ROOT"/{tautulli,imagemaid,quickstart}/config \
+     "$CONFIG_ROOT"/{tautulli,imagemaid,quickstart,tunarr}/config \
      "$CONFIG_ROOT"/aura/config/auraassets "$CONFIG_ROOT"/kometa/config/aura
    ```
 
@@ -47,6 +47,8 @@ Pass ([requirements](installing.md#requirements)). These are operator instructio
    ([certificate commands](installing.md#dozzles-certificate)).
 
 4. **Choose the transcoding configuration.** Set just one applicable `COMPOSE_FILE` choice in `.env`.
+
+   Tunarr uses only the NVIDIA GPU, and only after you turn that on in its web UI ([Tunarr](installing.md#tunarr)).
 
    - **CPU:** leave `COMPOSE_FILE` unset and use `compose.yaml` alone; no GPU override or toolkit is needed.
    - **NVIDIA:** install the NVIDIA driver and Container Toolkit 1.18+, using Docker Engine 29.2+
@@ -112,7 +114,10 @@ Pass ([requirements](installing.md#requirements)). These are operator instructio
    docker compose ps
    ```
 
-   Complete AURA's local web UI setup, connecting it to Plex and MediUX. Quickstart remains an optional,
+   Complete AURA's local web UI setup, connecting it to Plex and MediUX. In Tunarr's web UI (port 8000: LAN only,
+   and turn on its [optional login](installing.md#tunarr)), add Plex as a media source, on an NVIDIA host set its transcoding config to **Nvidia (CUDA)**, and make
+   channels; to watch them in Plex, add the tuner in Live TV & DVR (needs a Plex Pass) by its address,
+   `http://<server>:8000` ([Tunarr](installing.md#tunarr)). Quickstart remains an optional,
    on-demand tool ([Kometa Quickstart](kometa-quickstart.md)). Keep all service data private: it holds tokens.
 
 To upgrade later, follow [upgrading.md](upgrading.md); it starts with a backup.

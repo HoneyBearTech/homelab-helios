@@ -146,6 +146,11 @@ for service in "${services[@]}"; do
   while IFS=$'\t' read -r mount source; do
     if is_dir "$id" "$mount"; then
       mounts+=("$mount"$'\t'"$source")
+      # A warning only: the backup copies them like the rest of the mount.
+      while IFS= read -r path; do
+        echo "warning: $service has $path, a search index moved aside as damaged: delete it, as it can be rebuilt" \
+          "and every backup copies it at its full apparent size" >&2
+      done < <(moved_aside "$id" "$mount")
     else
       echo "Skipping $service $mount (not a directory)"
     fi

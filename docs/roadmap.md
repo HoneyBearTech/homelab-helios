@@ -25,6 +25,8 @@ file changes with them, in the same pull request.
   so nothing that reaches the server noticed: Plex kept its libraries, watch history and identity, and players
   didn't need to find it again. It first ran a release tag; since October 2026 it follows `main`, which a pull
   agent deploys within minutes of each merge ([upgrading.md](upgrading.md#following-main)).
+- Done: Tunarr, live-TV channels from the Plex library on the NVIDIA GPU, hardened like the other apps, with an
+  optional login and updated by hand ([installing.md](installing.md#tunarr)).
 
 ## Next: safe upgrades and rebuilds
 
@@ -37,7 +39,12 @@ file changes with them, in the same pull request.
 
 ## Later
 
-- `docs/kometa.md`: say Renovate, not Dependabot, proposes Kometa updates.
+- `docs/kometa.md`: say Renovate, not Dependabot, proposes Kometa updates. `compose.yaml`'s header comment says
+  Dependabot too.
+- Tunarr on the Intel GPU: its image has no start-up step that grants a device's group, so it needs a host-specific
+  group setting (today it uses the CPU there, with a "Software (no GPU)" config).
+- Tunarr's health check passes the optional login to `curl` on its command line; reading it from a file or stdin
+  would keep it out of the container's process list.
 - Tighter container settings where the images allow it (non-root users; read-only roots for Plex and Tautulli).
   Dropped capabilities and `no-new-privileges` are in place on every service, and read-only roots on the others
   ([security.md](security.md#hardening)).

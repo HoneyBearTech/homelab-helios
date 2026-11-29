@@ -13,7 +13,9 @@ The [quick start](quick-start.md) is the short version of this page.
   1.18 or later configured for Docker (`sudo nvidia-ctk runtime configure --runtime=docker`, then restart Docker),
   and a **Plex Pass** on the server's Plex account. Without them, Plex still runs and transcodes on the CPU. An
   **Intel GPU** (Arc, or integrated) on the kernel's i915 or xe driver works too, with `compose.intel.yaml`: it
-  needs no toolkit, only the GPU's firmware (Ubuntu's `linux-firmware`) and the Plex Pass.
+  needs no toolkit, only the GPU's firmware (Ubuntu's `linux-firmware`) and the Plex Pass. Tunarr uses only the
+  NVIDIA GPU, without needing a Plex Pass for it. Without that GPU it transcodes on the CPU only with a
+  **Software (no GPU)** transcoding config; with an **Nvidia (CUDA)** one, its channels don't play ([Tunarr](#tunarr)).
 - A user in the `docker` group to run `docker compose`. Membership is equivalent to root on the host, so keep
   that group small.
 - The media library mounted on the host (local disk or a network share) and readable and writable by
@@ -46,23 +48,26 @@ To check an NVIDIA GPU host, reload systemd and ask Plex for the GPU:
 docker version --format '{{.Server.Version}}'   # 29.2 or later
 sudo systemctl daemon-reload
 docker exec plex nvidia-smi -L                  # still lists the GPU
+docker exec tunarr nvidia-smi -L                # and Tunarr's container
 ```
 
 ### The GPU at boot
 
-A host whose GPU can change between boots, such as a virtual machine that fails over to another hypervisor with
-another card passed through (an NVIDIA card on one, an Intel one on the other), can let Plex follow it.
-`scripts/select-gpu.sh` points `compose.host-gpu.yaml`, a gitignored symlink in the checkout, at the override for
-the GPU the host has: `compose.gpu.yaml` for an NVIDIA GPU on the `nvidia` driver, `compose.intel.yaml` for an Intel
-GPU on `i915` or `xe` with a render node, `compose.cpu.yaml` (no change: CPU transcoding) for neither. When the link
-changes, it recreates Plex with the new override (`docker compose up --detach --no-deps --wait plex`), taking the
-pull agent's lock first. A systemd user unit runs it at every boot. A GPU passed through to another VM on the host,
-or one whose driver didn't load, doesn't count; the script says so in its output.
+A host whose GPU can change between boots, such as a virtual machine that fails over to another hypervisor with another
+card passed through (an NVIDIA card on one, an Intel one on the other), can let Plex and Tunarr follow it.
+`scripts/select-gpu.sh` points `compose.host-gpu.yaml`, a gitignored symlink in the checkout, at the override for the
+GPU the host has: `compose.gpu.yaml` for an NVIDIA GPU on the `nvidia` driver, `compose.intel.yaml` for an Intel GPU on
+`i915` or `xe` with a render node, `compose.cpu.yaml` (no change: CPU transcoding) for neither. When the link changes,
+it recreates Plex and Tunarr with the new override (`docker compose up --detach --no-deps --wait plex tunarr`), taking
+the pull agent's lock first. Tunarr uses only the NVIDIA GPU, and a transcoding config set to **Nvidia (CUDA)** doesn't
+fall back: on a boot without that GPU, set it to **Software (no GPU)** or Tunarr's channels don't play. A systemd user
+unit runs it at every boot. A GPU passed through to another VM on the host, or one whose driver didn't load, doesn't
+count; the script says so in its output.
 
 An [Argus](https://github.com/HoneyBearTech/Argus) agent beside the stack (its `agent/compose.yml` and `.env` in
 `~/argus-agent`, or wherever `GPU_ARGUS_AGENT_DIR` says) follows the GPU too: its `gpu` Compose profile runs an NVIDIA
 GPU exporter, which can't start without an NVIDIA GPU, and its `intel-gpu` profile an Intel GPU exporter
-(`intel_gpu_top`). The script keeps the profile of the GPU it chose for Plex in the `COMPOSE_PROFILES` line of the
+(`intel_gpu_top`). The script keeps the profile of the GPU it chose in the `COMPOSE_PROFILES` line of the
 agent's `.env` and takes the other out: `gpu` with an NVIDIA GPU on the `nvidia` driver, `intel-gpu` with an Intel
 GPU, neither without a GPU Plex can use. When that changes it removes the exporter of the profile that went (`docker
 compose rm --stop --force`: `up --remove-orphans` leaves a service whose profile was dropped running), starts the one
@@ -87,12 +92,12 @@ there is an NVIDIA GPU. Where that directory doesn't exist (no pull agent), noth
 2. **Make the link, then let the stack follow it**, in `.env` and, where the pull agent deploys, in its settings
    (its `COMPOSE_FILE` takes precedence over `.env`). Make the link first: a `COMPOSE_FILE` naming a file that
    doesn't exist stops every `docker compose` command. On the GPU the host has now, switching changes nothing that
-   runs: Compose resolves the link to the same file, so Plex isn't recreated.
+   runs: Compose resolves the link to the same file, so nothing is recreated.
 
    ```sh
    scripts/select-gpu.sh                                  # "compose.host-gpu.yaml now points at compose.gpu.yaml"
    sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml:compose.host-gpu.yaml/' .env
-   docker compose config --quiet && docker compose up -d --wait   # Plex: "Running", not "Recreated"
+   docker compose config --quiet && docker compose up -d --wait   # Plex, Tunarr: "Running", not "Recreated"
    ```
 
 3. **Run it at every boot**, with the user unit from [`deploy/systemd/`](../deploy/systemd/) (it expects the checkout
@@ -102,7 +107,7 @@ there is an NVIDIA GPU. Where that directory doesn't exist (no pull agent), noth
    cp deploy/systemd/homelab-helios-gpu.service ~/.config/systemd/user/
    systemctl --user daemon-reload
    systemctl --user enable homelab-helios-gpu.service
-   journalctl --user -u homelab-helios-gpu      # after a boot: what it found, and what it changed for Plex and Argus
+   journalctl --user -u homelab-helios-gpu      # after a boot: what it found and what it changed
    readlink compose.host-gpu.yaml               # the override in use
    ```
 
@@ -132,6 +137,7 @@ beside it, `CONFIG_ROOT/<app>/<purpose>`. The media library stays where `MEDIA_P
 | AURA's artwork, read by Kometa | `CONFIG_ROOT/aura/config/auraassets` | Kometa: `/auraassets` |
 | ImageMaid's settings | `CONFIG_ROOT/imagemaid/config` | `/config` |
 | Kometa Quickstart's database, with the configs and tokens entered in it | `CONFIG_ROOT/quickstart/config` | `/config` |
+| Tunarr's database (with its Plex token), settings, channel line-ups, images, caches, stream segments, search index and its snapshots, and Tunarr's own backups | `CONFIG_ROOT/tunarr/config` | `/config/tunarr` |
 | Plex's data, cleaned by ImageMaid | `CONFIG_ROOT/plex/config/Library/Application Support/Plex Media Server` | ImageMaid: `/plex` |
 | Plex's cache, cleaned by ImageMaid | `CONFIG_ROOT/plex/cache` | ImageMaid: `/plex/Cache` |
 | The Dozzle agent's certificate and key (owned by root, not backed up; [below](#dozzles-certificate)) | `CONFIG_ROOT/dozzle/certs` | `/run/secrets/dozzle_cert`, `/run/secrets/dozzle_key`, read-only |
@@ -237,6 +243,59 @@ host first, then recreate the hub and each agent with it, one right after the ot
 pair differs from its own. The logs themselves aren't lost: Docker keeps them, and the hub shows them again once
 it reaches the agent.
 
+## Tunarr
+
+Tunarr builds live-TV channels from the Plex library. It runs as `PUID:PGID` on a read-only image, so
+`CONFIG_ROOT/tunarr/config` must exist, owned by that user, before it first starts: Docker would otherwise create it
+owned by root, and Tunarr would restart over and over with "permission denied". On a stack that already runs:
+
+```sh
+sudo install -d -o <PUID> -g <PGID> <CONFIG_ROOT>/tunarr/config
+```
+
+Stream segments are written there too (`streams/`; at each start Tunarr removes the session folders an earlier run
+left there), so leave room on that disk.
+
+**Login (optional, recommended).** Without one, anyone who reaches port 8000 can change any setting (and so run
+commands in Tunarr's container), read the Plex token you give it and reach the stack's network from it
+([security.md](security.md#tunarrs-login)). To turn it on, copy the template, set **both** values and recreate Tunarr:
+
+```sh
+cp tunarr.env.example tunarr.env && chmod 600 tunarr.env    # then edit it
+docker compose up -d tunarr
+```
+
+The tuner, the channels' streams, the M3U list, the TV guide and artwork stay open, as Plex and players don't send the
+login ([which routes](security.md#tunarrs-login)).
+
+Once it's up, open its web UI on port 8000 (keep the port on the [LAN only](#running-it-securely)):
+
+1. **Add Plex** as a media source (Media Sources). It mounts no media and streams through Plex's API, with the token
+   you give it there; on the stack's network Plex is at `http://plex:32400`. Then enable the libraries to use.
+2. **On an NVIDIA host, turn the GPU on**: in Transcoding Configs, set the config's hardware acceleration to
+   **Nvidia (CUDA)**; the default, **Software (no GPU)**, uses the CPU even with the GPU in the container. A CUDA
+   config doesn't fall back: without the GPU (an Intel or CPU boot) its channels don't play until it's set back.
+3. **Make channels.**
+4. **Add the tuner to Plex** (optional; Plex's Live TV & DVR needs a Plex Pass): in Plex's settings, under Live TV &
+   DVR, set up a device by its address, `http://<server>:8000`, and for the guide use
+   `http://<server>:8000/api/xmltv.xml`. Other players load `http://<server>:8000/api/channels.m3u` and the same
+   guide. Network discovery doesn't find the tuner: it isn't published.
+
+Tunarr can also back itself up, into `backups/` in its data (its documentation says daily at 04:00 and three
+uncompressed archives kept, by default). The stack leaves that setting alone, and its own backup doesn't copy those
+archives: it archives Tunarr's data itself ([upgrading.md](upgrading.md#backing-up)).
+
+**Delete a moved-aside search index.** If Tunarr finds its search index (`data.ms`) damaged, for example after a power
+loss, it renames it to `data.ms.broken-<timestamp>` beside it and never deletes it. Delete any such folder: Tunarr
+rebuilds the index and doesn't need the old one, and the stack's backup would copy it, at its full apparent size (its
+sparse database files can claim about 2 TB). `scripts/backup.sh` warns when it finds one.
+
+```sh
+sudo rm -rf <CONFIG_ROOT>/tunarr/config/data.ms.broken-*
+```
+
+Tunarr is updated by hand, with a backup first ([dependencies.md](dependencies.md#tracking-dependencies)).
+
 ## Running it securely
 
 - **Decide deliberately about Plex's remote access.** Turning it on makes Plex reachable from the internet
@@ -248,6 +307,12 @@ it reaches the agent.
 - **Other web UIs on the LAN only.** Tautulli and AURA shouldn't be published beyond the LAN; Docker-published
   ports bypass host firewalls such as `ufw`, so restrict them at the router or with Docker's own `DOCKER-USER`
   rules, and use a reverse proxy's access lists for names you give them. Turn on Tautulli's login.
+- **Tunarr's port 8000** is published on all the host's interfaces, like the others: it must not be forwarded or
+  exposed beyond the LAN. Without the optional login (`tunarr.env`), anyone who reaches it can change any setting,
+  including the `ffmpeg` and `ffprobe` paths, which lets them run commands inside the container as `PUID`; read the
+  Plex token Tunarr holds (full control of that Plex server); and reach the other services on the stack's network
+  from inside the container. The hardening still gives no access to the host: no capabilities, a read-only image, no
+  Docker socket, and no host folder but Tunarr's data ([security.md](security.md#tunarrs-login)).
 - **The Dozzle agent can read every container's logs and, through the Docker socket, control Docker**, for any
   Dozzle that connects to it with its certificate and key ([Dozzle's certificate](#dozzles-certificate)). Keep the
   key secret, and the agent's port (7007) on the LAN only.
@@ -257,11 +322,12 @@ it reaches the agent.
   deletes files when its "allow media deletion" option is on and someone deletes from a Plex app. Leave that
   option off unless you need it, and keep snapshots on the storage that holds the library.
 - **Use the matching GPU override.** Plex uses an NVIDIA device reservation or Intel’s `/dev/dri` device
-  mapping; never run it privileged to reach the GPU.
+  mapping, and Tunarr the NVIDIA reservation; never run either privileged to reach the GPU.
 - Keep `.env` at mode `600`; it holds no secrets by design, but it describes your host. `plex.env` holds the
-  claim token: mode `600`, emptied once the server is claimed.
+  claim token: mode `600`, emptied once the server is claimed. `tunarr.env` holds Tunarr's login: mode `600`.
 - Back up the services' data directories ([upgrading.md](upgrading.md#backing-up)), and schedule a nightly copy
-  off the host ([Scheduled backups](#scheduled-backups)). They hold Plex and MediUX tokens and Kometa's API keys.
+  off the host ([Scheduled backups](#scheduled-backups)). They hold Plex and MediUX tokens (Tunarr's included) and
+  Kometa's API keys.
 - Don't add services that mount the Docker socket, run privileged or use the host network without a documented
   reason; the policy check refuses them ([security.md](security.md)).
 - Don't run an auto-updater (such as Watchtower) on these containers: it would replace the pinned, reviewed
@@ -275,8 +341,9 @@ Uptime Kuma push monitor. A systemd timer runs it nightly. Every setting is in t
 ([interfaces.md](interfaces.md#backupenv)). The backups hold every login and token: copy them only to a machine you
 trust as much as this one, or encrypt the copy (step 3).
 
-A nightly backup leaves out Plex's artwork and preview thumbnails and Kometa's downloaded assets (their
-`backup.exclude` labels, [interfaces.md](interfaces.md#labels)), so it is the databases, settings and Kometa's
+A nightly backup leaves out Plex's artwork and preview thumbnails, Kometa's downloaded assets and Tunarr's caches,
+stream segments, own backup archives and live search index (their `backup.exclude`
+labels, [interfaces.md](interfaces.md#labels)), so it is the databases, settings and Kometa's
 overlay originals rather than the whole of Plex's data: Plex is stopped for a few minutes, not for hours. A
 restore leaves those paths alone, and on a new host Plex, Kometa and AURA re-create them
 ([rebuilding.md](rebuilding.md#what-the-backup-doesnt-bring-back)).
