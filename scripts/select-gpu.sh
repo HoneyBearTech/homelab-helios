@@ -10,11 +10,13 @@
 #   neither                                      -> compose.cpu.yaml   (transcoding on the CPU)
 # NVIDIA wins when both are present. Tunarr uses only an NVIDIA GPU. With the other two overrides it has none: it
 # transcodes on the CPU only with a "Software (no GPU)" transcoding config, set in its web UI, and its channels don't
-# play with one set to "Nvidia (CUDA)", so the script warns when it recreates Tunarr that way. The stack follows the link only when COMPOSE_FILE names it, in .env and in the pull agent's settings:
-# COMPOSE_FILE=compose.yaml:compose.host-gpu.yaml. When the link changes, it recreates Plex and Tunarr with the new
-# override (`docker compose up --detach --no-deps --wait plex tunarr`), waiting for Docker to start and taking the
-# pull agent's lock first (deploy_lock in lib.sh), so a deploy can't run at the same time. If that
-# `docker compose up` fails, it prints the command to run by hand: the link has moved, so a rerun won't recreate them.
+# play with one set to "Nvidia (CUDA)", so the script warns when it recreates Tunarr and takes the NVIDIA GPU from it
+# (or can't tell what it had). The stack follows the link only when COMPOSE_FILE names it, in .env and in the pull
+# agent's settings: COMPOSE_FILE=compose.yaml:compose.host-gpu.yaml. When the link changes, it recreates Plex and
+# Tunarr with the new override (`docker compose up --detach --no-deps --wait plex tunarr`), waiting for Docker to
+# start and taking the pull agent's lock first (deploy_lock in lib.sh), so a deploy can't run at the same time. If the
+# lock or that `docker compose up` fails, it prints the command to run by hand: the link has moved, so a rerun won't
+# recreate them.
 #
 # The Argus agent (https://github.com/HoneyBearTech/Argus, agent/compose.yml) in GPU_ARGUS_AGENT_DIR follows the GPU
 # too: its `gpu` Compose profile runs an NVIDIA GPU exporter, which can't start without an NVIDIA GPU, and its
@@ -191,11 +193,6 @@ else
   mv -f "$link.new" "$link"
   echo "$link now points at $target (was ${current:-missing})"
   recreate=$follows
-  if [ -n "$recreate" ] && [ "$target" != compose.gpu.yaml ]; then
-    echo "warning: Tunarr gets no NVIDIA GPU with $target: a Tunarr transcoding config set to \"Nvidia (CUDA)\"" \
-      "won't play until it's switched to \"Software (no GPU)\" in Tunarr's web UI (and back after returning to" \
-      "NVIDIA)" >&2
-  fi
 fi
 
 # The Argus agent's profiles now ($profiles) and the ones it should have ($wanted): the same without the GPU
@@ -248,15 +245,28 @@ until docker info >/dev/null 2>&1; do
   waited=$((waited + 5))
 done
 
+# What to do when Plex and Tunarr couldn't be recreated: the link has moved, so only this command does it.
+recover="once the cause is fixed, run \`docker compose up -d plex tunarr\` here"
+recover="$recover (running this again won't recreate them)"
+
 if [ -n "$recreate" ]; then
   if deploy_lock; then
+    # Only when Tunarr had the NVIDIA GPU, or may have (no link, or one to something else).
+    case $current:$target in
+    *:compose.gpu.yaml | compose.intel.yaml:* | compose.cpu.yaml:*) ;;
+    *)
+      echo "warning: Tunarr gets no NVIDIA GPU with $target: a Tunarr transcoding config set to \"Nvidia (CUDA)\"" \
+        "won't play until it's switched to \"Software (no GPU)\" in Tunarr's web UI (and back after returning to" \
+        "NVIDIA)" >&2
+      ;;
+    esac
     echo "Recreating Plex and Tunarr with $target"
     if ! docker compose up --detach --no-deps --wait --wait-timeout 600 plex tunarr; then
-      echo "error: Plex and Tunarr didn't both come up with $target: once the cause is fixed," \
-        "run \`docker compose up -d plex tunarr\` here (running this again won't recreate them)" >&2
+      echo "error: Plex and Tunarr didn't both come up with $target: $recover" >&2
       status=1
     fi
   else
+    echo "error: Plex and Tunarr weren't recreated with $target: $recover" >&2
     status=1
   fi
 fi
