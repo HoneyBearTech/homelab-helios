@@ -141,8 +141,9 @@ services:
     # Writes only its data (stream segments included) and temporary files: the image itself stays read-only.
     read_only: true
     tmpfs:
-      # exec: the app unpacks its SQLite library under HOME and loads it from there.
-      - /tmp:exec
+      # exec: the app unpacks its SQLite library under HOME and loads it from there. size: a cap on the memory it can
+      # fill; it also holds the database copy Tunarr's own backup makes.
+      - /tmp:exec,size=1g
       # Its search engine (Meilisearch) runs from /tunarr and won't start unless it can create dumps/ there.
       - /tunarr/dumps
     user: ${PUID:?set PUID in .env}:${PGID:?set PGID in .env}
