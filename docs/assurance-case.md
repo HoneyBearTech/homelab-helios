@@ -71,7 +71,7 @@ of the Plex account that owns the server.
 | Weakness | Where it could arise | How it's countered |
 | --- | --- | --- |
 | CWE-494 (code downloaded without integrity check) | Image pulls | Digest pins; signed release checksums |
-| CWE-798 / CWE-312 (hard-coded or cleartext credentials) | Compose `environment:`, `.env`, docs | No secrets in the repo; the claim token in a gitignored file; gitleaks; push protection |
+| CWE-798 / CWE-312 (hard-coded or cleartext credentials) | Compose `environment:`, `.env`, docs | No secrets in the repo; the claim token, Tunarr's optional login and autoheal's optional webhook URL in gitignored files (`plex.env`, `tunarr.env`, `autoheal.env`); gitleaks; push protection |
 | CWE-250 (unnecessary privileges) | Container settings, GPU access, the media mount | Policy rules `privileged`, `no-new-privileges`, `cap-drop`, `cap-add`, `host-*`, `docker-socket`, `devices`; read-only root filesystems except Plex and Tautulli; GPU by reservation |
 | CWE-306 (missing authentication for critical function) | Web UIs without a login (Tunarr's among them unless turned on, where it lets anyone who reaches port 8000 run commands in the container, read its Plex token and reach the stack's network); Plex's unauthenticated networks; the Dozzle agent's port | LAN only, behind access lists where the web UI goes through a reverse proxy; logins on where offered, Tunarr's optional one included; Plex's exemption kept to the LAN |
 | CWE-22 (path traversal) | Restoring a backup | `restore.sh` validates archive names and mount paths from the checksummed `MANIFEST` |
