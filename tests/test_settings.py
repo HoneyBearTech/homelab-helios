@@ -15,6 +15,7 @@ DATA_MOUNTS = {
         "/transcode": "plex/transcode",
     },
     "tautulli": {"/config": "tautulli/config"},
+    "tunarr": {"/config/tunarr": "tunarr/config"},
     "aura": {"/config": "aura/config", "/kometa": "kometa/config/aura"},
     "kometa": {"/config": "kometa/config", "/auraassets": "aura/config/auraassets"},
     "quickstart": {"/config": "quickstart/config"},

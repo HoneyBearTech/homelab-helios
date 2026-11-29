@@ -5,8 +5,8 @@
 # Every image is pinned as name:tag@sha256:<digest>; Dependabot proposes updates (patch, minor and major ones
 # merge automatically once CI passes; a merge deploys). scripts/check_compose.py enforces the policy
 # (docs/security.md#policy).
-# The NVIDIA GPU for Plex is in compose.gpu.yaml, so the stack also starts without one (CI has none); the host
-# adds it with COMPOSE_FILE in .env.
+# The NVIDIA GPU for Plex and Tunarr is in compose.gpu.yaml, so the stack also starts without one (CI has none);
+# the host adds it with COMPOSE_FILE in .env.
 # Each app's data lives in host directories under CONFIG_ROOT: CONFIG_ROOT/<service>/config at the app's data path,
 # and any other folder of the app's beside it (CONFIG_ROOT/plex/cache, CONFIG_ROOT/plex/transcode). No app data is
 # in a named Docker volume, and CONFIG_ROOT must never point into /var/lib/docker/volumes: `docker volume prune`
@@ -128,6 +128,44 @@ services:
       - "8181:8181"
     volumes:
       - ${CONFIG_ROOT:?set CONFIG_ROOT in .env}/tautulli/config:/config
+
+  # Live TV channels built from the Plex library, offered as an HDHomeRun tuner (Plex's Live TV adds it by
+  # address) and as M3U and XMLTV links. It reads Plex through Plex's API with a token entered in its own web UI, so
+  # it mounts no media. Port 8000 has no login, anyone who reaches it can change Tunarr and watch its channels, and
+  # its data holds the Plex token: keep the port on the LAN. Updated by hand, like Plex (docs/dependencies.md).
+  tunarr:
+    <<: *hardened
+    image: chrisbenincasa/tunarr:2026.11.3@sha256:2652fda0d1058975e586916c32943562dd846cc13416fec727ac7aee181825d9
+    container_name: tunarr
+    restart: unless-stopped
+    # Writes only its data (stream segments included) and temporary files: the image itself stays read-only.
+    read_only: true
+    tmpfs:
+      # exec: the app unpacks its SQLite library under HOME and loads it from there.
+      - /tmp:exec
+      # Its search engine (Meilisearch) runs from /tunarr and won't start unless it can create dumps/ there.
+      - /tunarr/dumps
+    user: ${PUID:?set PUID in .env}:${PGID:?set PGID in .env}
+    labels:
+      <<: *labels
+      # Cached artwork and subtitles, search-index snapshots and the segments of streams being played, all of which
+      # Tunarr makes again. The database, settings.json, channel line-ups, images and search index are kept.
+      org.honeybeartech.helios.backup.exclude: >-
+        /config/tunarr/cache,
+        /config/tunarr/ms-snapshots,
+        /config/tunarr/streams
+    healthcheck:
+      <<: *healthcheck
+      # Answers only once Tunarr and its search engine have started; no Plex needed.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/api/version"]
+    environment:
+      TZ: ${TZ:?set TZ in .env}
+      # The image's HOME, /root, isn't writable by PUID.
+      HOME: /tmp
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${CONFIG_ROOT:?set CONFIG_ROOT in .env}/tunarr/config:/config/tunarr
 
   # MediUX's artwork manager: browse artwork sets and apply them to Plex, saving artwork next to the media or
   # writing sets for Kometa. The media is mounted at the same path as in Plex, as AURA requires.
