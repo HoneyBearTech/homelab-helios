@@ -234,6 +234,14 @@ All notable changes to homelab-helios are documented here. The format follows
   remote access still reporting its port as mapped after being turned off.
 - Plex moves to 1.43.5.11079 again, to linuxserver.io's build `ls333` (pinned by hand as the Plex update watch
   proposed). It is a rebuild of the version pinned before it (`ls331`); Plex itself is unchanged.
+- Plex moves to 1.43.6.11212 (linuxserver.io's build `ls336`, pinned by hand as the Plex update watch proposed).
+  This is a new Plex version, not a rebuild. Plex's release fixes two security issues (the handling of library
+  filter values, and universal transcodes requested by restricted users being pointed at other services on the
+  server's machine), updates the bundled CA certificates, checks that the GPU can decode a codec before choosing
+  hardware decoding, and fixes a crash when hardware transcoding on Intel Arc GPUs without Resizable BAR. **Take a
+  backup (`scripts/backup.sh`) before merging it**, and merge it when nobody is watching: Plex can migrate its
+  database when it starts a new version, and going back then needs the backup as well as a revert
+  ([docs/upgrading.md](docs/upgrading.md#rolling-back)).
 
 ## [0.3.0] - 2026-10-14
 
