@@ -8,6 +8,9 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Upgrading
 
+- **Take a backup before deploying AURA v1.0.11** (`scripts/backup.sh`): it changes AURA's database, and v0.9.120 may
+  not start on the changed one. Anything that calls AURA's API on port 8888 (a Sonarr webhook, for example) must use
+  port 3000 instead: 8888 is no longer published.
 - **Create `CONFIG_ROOT/tunarr/config`, owned by `PUID:PGID`, before deploying this**
   (`sudo install -d -o <PUID> -g <PGID> <CONFIG_ROOT>/tunarr/config`). Otherwise Docker creates it owned by root, and
   Tunarr can't write its data. Port 8000 must be free on the host, and must not be forwarded or exposed beyond the
@@ -172,6 +175,8 @@ All notable changes to homelab-helios are documented here. The format follows
   poster (artwork only; no item changes collection). The release also stops Sonarr and Radarr API keys appearing in
   Kometa's logs, fixes bugs in the Tautulli, filter and IMDb/TMDb mapping code, and drops 32-bit ARM images (helios
   is x86-64).
+- AURA moves from v0.9.120 to v1.0.11. Since v1.0.7 it serves its web UI and API from one server on port 3000, so its
+  health check asks for both there and port 8888 is no longer published.
 
 ### Fixed
 

@@ -196,7 +196,7 @@ services:
   # writing sets for Kometa. The media is mounted at the same path as in Plex, as AURA requires.
   aura:
     <<: *hardened
-    image: ghcr.io/mediux-team/aura:v0.9.120@sha256:2a430aa8664185a359683249972a0e8b4aa8f988c2ad1821ec97d40e23bc56c2
+    image: ghcr.io/mediux-team/aura:v1.0.11@sha256:03c7426a30dc8142adb37bc0b4ce5a994b06dbe71809f9c1ac6ae3665faad757
     container_name: aura
     restart: unless-stopped
     # Writes only its data and temporary files: the image itself stays read-only.
@@ -210,15 +210,14 @@ services:
       org.honeybeartech.helios.backup.skip: /media,/kometa
     healthcheck:
       <<: *healthcheck
-      # The API (8888) and the web UI (3000) both answer.
+      # One server on 3000 since v1.0.7: the API (which checks the database) and the web UI both answer.
       test:
         - CMD-SHELL
-        - wget -qO /dev/null http://127.0.0.1:8888/api/health && wget -qO /dev/null http://127.0.0.1:3000/
+        - wget -qO /dev/null http://127.0.0.1:3000/api/health && wget -qO /dev/null http://127.0.0.1:3000/
     environment:
       TZ: ${TZ:?set TZ in .env}
     ports:
       - "3000:3000"
-      - "8888:8888"
     volumes:
       - ${CONFIG_ROOT:?set CONFIG_ROOT in .env}/aura/config:/config
       - ${CONFIG_ROOT:?set CONFIG_ROOT in .env}/kometa/config/aura:/kometa

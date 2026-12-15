@@ -82,7 +82,7 @@ files; backup settings can also include secrets, as listed above.
 | Plex | `lscr.io/linuxserver/plex` | 32400 → 32400 | Plex's API and web app; what Plex apps connect to, and what remote access exposes if it's on |
 | Tautulli | `lscr.io/linuxserver/tautulli` | 8181 → 8181 | Web UI and API (restrict to LAN) |
 | Tunarr | `chrisbenincasa/tunarr` (release tags) | 8000 → 8000 | Web UI, API, HDHomeRun tuner, M3U, XMLTV and the channels' streams; no login unless `tunarr.env` turns one on (LAN only) |
-| AURA | `ghcr.io/mediux-team/aura` | 3000 → 3000, 8888 → 8888 | Web UI on 3000 and API on 8888 (restrict to LAN) |
+| AURA | `ghcr.io/mediux-team/aura` | 3000 → 3000 | Web UI and API (restrict to LAN) |
 | Kometa | `kometateam/kometa` (release tags) | none | Runs on its schedule |
 | ImageMaid | `kometateam/imagemaid` (release tags) | none | Runs on its schedule |
 | Kometa Quickstart | `kometateam/quickstart` (release tags) | 7171 → 7171 | Web UI, no login; only while started on demand (profile `tools`; LAN only, [quickstart.md](kometa-quickstart.md)) |
