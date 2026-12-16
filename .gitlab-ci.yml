@@ -32,7 +32,7 @@ stages: [mirror, config, checks]
 mirror:
   stage: mirror
   image:
-    name: alpine/git:v2.54.0@sha256:6a1fdb962814ca11508ca8d1bab94375b5b7ac4e4a9a40981c29fc32c02f095d
+    name: alpine/git:v2.56.1@sha256:af4922c521d27bb75cb34e3c88c763134fec1d454a8e1f857a17558f5ea52fb1
     entrypoint: [""]
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $MIRROR_TOKEN
@@ -51,7 +51,7 @@ mirror:
 compose-config:
   extends: .checks
   stage: config
-  image: docker:29.8.2-cli@sha256:35cfcf893c20f2931f4909151b5407aaaeab711277de7ce8b8f521f095d54c32
+  image: docker:29.10.1-cli@sha256:960ff7847fdf81be967b26b92fb38d89a2c887452d9c4e235e82b39737183967
   script:
     - cp .env.example .env
     # --profile tools: the tools started on demand (Quickstart) must meet the policy too.
@@ -66,7 +66,7 @@ checks:
   stage: checks
   needs: [compose-config]
   # The full image, not -slim: it has git, which tests/test_post_deploy_check.py runs (GitHub's runner has its own).
-  image: python:3.14.9-trixie@sha256:2c90493710bd462e097441e60b0218430d8f7e2b46779bfca3742b2efd386feb
+  image: python:3.15.3-trixie@sha256:4150102bd245c4ac13cad52d3ab4f6e9ecfc725283a6b3775fcb00a6934fdeeb
   variables:
     PIP_DISABLE_PIP_VERSION_CHECK: "1"
   script:
