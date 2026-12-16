@@ -6,7 +6,7 @@
 # Reads and writes the services' data in throwaway containers; pinned like every other image (bumped by hand, see
 # docs/dependencies.md).
 # shellcheck disable=SC2034 # used by the scripts that source this file
-busybox=busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
+busybox=busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 
 # The Compose profiles of tools that aren't started by `docker compose up -d` (Quickstart). They're part of the stack
 # all the same: backups and restores cover their data, and the smoke test starts them.
