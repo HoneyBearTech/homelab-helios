@@ -101,11 +101,11 @@ updater doesn't apply to its container; a new Plex version arrives as a new imag
 | `kometa/` | Configuration and collection files mounted read-only, with placeholders for local values |
 | `Makefile`, `requirements-dev.in`, `requirements-dev.txt` | Check/test targets and hashed development dependencies |
 | `scripts/check_compose.py` | The policy check and SBOM generator (standard-library Python) |
-| `scripts/backup.sh`, `scripts/restore.sh` | Backup and restore of every service's data, never the media library; they hold the pull agent's lock while they run, so no deploy overlaps them |
+| `scripts/backup.sh`, `scripts/restore.sh` | Backup and restore of every service's data, never the media library; they hold the pull agent's lock while they run, so no deploy overlaps them. A backup that won't fit on the disk is refused before anything stops |
 | `scripts/scheduled-backup.sh`, `deploy/systemd/` | Nightly backup, copied off the host with rsync and pruned, reported to an Uptime Kuma push monitor |
 | `deploy/apt/` | Host setting: keeps the NVIDIA driver out of unattended upgrades ([rebuilding.md](rebuilding.md#2-the-gpu-driver)) |
 | `scripts/smoke-test.sh` | Starts the stack in isolation, waits for health, and round-trips a backup |
-| `tests/` | Policy checker, backup/deploy locking, GPU selection, upstream watches, Kometa and settings tests, with fixtures |
+| `tests/` | Policy checker, backup space check, backup/deploy locking, GPU selection, upstream watches, Kometa and settings tests, with fixtures |
 | `docs/` | This documentation |
 | `.github/` | CI, release and security workflows, templates |
 | `.gitlab-ci.yml` | The pipeline of the copy on the maintainer's GitLab: mirrors GitHub, re-runs the daemon-free checks |

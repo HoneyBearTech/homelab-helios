@@ -35,6 +35,8 @@ file changes with them, in the same pull request.
   Kuma.
 - Done: deploys by a pull agent that follows `main`, which never overlap a backup or restore (both hold the agent's
   lock while they run).
+- Done: a backup that won't fit on the disk is refused before it stops anything
+  ([installing.md](installing.md#when-a-backup-doesnt-fit)).
 - Parked: rehearse the documented rebuild ([rebuilding.md](rebuilding.md)) on a scratch machine, including the GPU
   driver and the NVIDIA Container Toolkit (not planned for now).
 
@@ -49,6 +51,8 @@ file changes with them, in the same pull request.
 - Tunarr writes the Plex token in plain text into the ffmpeg error logs it keeps in `logs/` when a video fails to
   play (the command line is masked, ffmpeg's own message isn't), and backups copy them: report it upstream, and
   consider leaving those logs out of backups.
+- `scripts/scheduled-backup.sh`: report "down" for a mistake in `backup.env`, and when the run is stopped from outside
+  (`systemctl stop`), too. Today the monitor alerts only once the next "up" is overdue.
 - `CHANGELOG.md`: an older entry links `docs/quickstart.md`, since renamed `docs/kometa-quickstart.md`.
 - Tighter container settings where the images allow it (non-root users; read-only roots for Plex and Tautulli).
   Dropped capabilities and `no-new-privileges` are in place on every service, and read-only roots on the others

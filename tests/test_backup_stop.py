@@ -1,6 +1,7 @@
 """scripts/backup.sh when stopping a service fails (no service is left down), and its warning about a damaged index.
 
-Each test runs backup.sh against tests/fake_docker.py, a stand-in for the docker CLI, with a stack of three services:
+Each test runs backup.sh against a stand-in stack (tests/fake_stack.py; its docker is tests/fake_docker.py) of three
+services:
 `app` (the one whose stop may fail), `web` (running) and `idle` (stopped before the backup, so it stays stopped).
 A failed stop is what Docker does when a process can't exit in time, stuck writing to an NFS share: the stop fails
 and the container exits some seconds later. Before the fix, backup.sh started the services again at once (Compose
@@ -9,78 +10,14 @@ skipped the dying container) and `app` stayed down.
 
 from __future__ import annotations
 
-import json
-import os
-import shutil
 import subprocess
-import sys
-import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+from fake_stack import BACKUP, BASH, Stack
 
-ROOT = Path(__file__).parent.parent
-BACKUP = ROOT / "scripts" / "backup.sh"
-FAKE = Path(__file__).parent / "fake_docker.py"
-BASH = shutil.which("bash") or "/bin/bash"
-
-
-class Stack:
-    """The fake stack's state file, and backup.sh run against it."""
-
-    def __init__(self, tmp_path: Path, fail_stop: dict[str, float] | None = None, fail_start: tuple = ()) -> None:
-        self.tmp = tmp_path
-        self.file = tmp_path / "state.json"
-        self.file.write_text(
-            json.dumps(
-                {
-                    "services": {"app": {"state": "running"}, "web": {"state": "running"}, "idle": {"state": "exited"}},
-                    "fail_stop": fail_stop or {},
-                    "fail_start": list(fail_start),
-                    "log": [],
-                }
-            ),
-            encoding="utf-8",
-        )
-        bin_dir = tmp_path / "bin"
-        bin_dir.mkdir()
-        docker = bin_dir / "docker"
-        docker.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE}" "$@"\n', encoding="utf-8")
-        docker.chmod(0o755)
-        (tmp_path / "empty.env").touch()
-        self.env = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-            "HOME": "/nonexistent",
-            "FAKE_DOCKER_STATE": str(self.file),
-            # Never a real pull agent's lock, never the checkout's real settings.
-            "HOMELAB_PULL_STATE_DIR": str(tmp_path / "homelab-pull"),
-            "COMPOSE_ENV_FILES": str(tmp_path / "empty.env"),
-        }
-
-    def backup(self, stop_wait: int) -> subprocess.CompletedProcess[str]:
-        # S603: fixed argv, no shell.
-        return subprocess.run(  # noqa: S603
-            [BASH, str(BACKUP), str(self.tmp / "backup")],
-            env={**self.env, "BACKUP_STOP_WAIT": str(stop_wait)},
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=120,
-        )
-
-    def states(self) -> dict[str, str]:
-        """Each service's state now: a dying container whose time has come has exited (as in fake_docker.py)."""
-        now = time.time()
-        return {
-            service: "exited" if container["state"] == "dying" and now >= container["exits_at"] else container["state"]
-            for service, container in self.load()["services"].items()
-        }
-
-    def load(self) -> dict:
-        return json.loads(self.file.read_text(encoding="utf-8"))
-
-    def log(self) -> list[str]:
-        return self.load()["log"]
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_a_normal_backup_starts_again_what_was_running(tmp_path: Path) -> None:
@@ -147,9 +84,7 @@ def test_a_moved_aside_search_index_is_warned_about_and_the_backup_goes_on(tmp_p
     # Only a folder at the top of the mount counts: not the live index, nor one further down.
     for name in ("data.ms.broken-1700000000", "data.ms", "logs/data.ms.broken-2"):
         (data / name).mkdir(parents=True)
-    state = stack.load()
-    state["services"]["idle"]["data"] = str(data)
-    stack.file.write_text(json.dumps(state), encoding="utf-8")
+    stack.set(mounts={"idle": {"/config": str(data)}})
     out = stack.backup(stop_wait=5)
     assert out.returncode == 0, out.stderr
     warnings = [line for line in out.stderr.splitlines() if line.startswith("warning:")]

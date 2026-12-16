@@ -279,7 +279,8 @@ else
       sh -c 'echo "$1" >/data/smoke-follower/.smoke-follow' mark "$1" </dev/null
   }
   if [ -n "$follow_leader" ]; then follow_marker backed-up; fi
-  "$root/scripts/backup.sh" "$work/backup"
+  # CI's disks are small, so the backups here leave 1 GB free instead of the default 20.
+  BACKUP_MIN_FREE_GB=1 "$root/scripts/backup.sh" "$work/backup"
   for network in "${networks[@]+"${networks[@]}"}"; do
     grep -Eq "^$network"$'\t'"[0-9a-f.:]+/[0-9]+"$'\t' "$work/backup/NETWORKS" ||
       fail "the backup's NETWORKS doesn't record the address range of $network"
@@ -287,6 +288,9 @@ else
   # NETWORKS is written even when the stack joins no network it doesn't create (then it has only its header).
   [ -f "$work/backup/NETWORKS" ] || fail "the backup has no NETWORKS"
   [ -s "$work/backup/VERSION" ] || fail "the backup has no VERSION"
+  [ "$(grep -v '^#' "$work/backup/SIZES" | cut -f1 | sort)" = \
+    "$(grep -v '^#' "$work/backup/MANIFEST" | cut -f2 | sort -u)" ] ||
+    fail "the backup's SIZES doesn't list every service it archived"
   [ "$(compose ps --services --status running | wc -l)" -eq "$(compose config --services | wc -l)" ] ||
     fail "backup.sh didn't start every service again"
 
@@ -419,8 +423,8 @@ if [ ${#targets[@]} -gt 0 ]; then
   echo "Scheduled backup: copy off the host and prune old backups"
   mkdir -p "$work/scheduled/20200101-000000" "$work/remote/20200101-000000" "$work/remote/20200102-000000" \
     "$work/remote/keep-me"
-  printf 'BACKUP_DIR=%s\nBACKUP_KEEP=1\nBACKUP_REMOTE=%s\nBACKUP_REMOTE_KEEP=2\n' "$work/scheduled" "$work/remote" \
-    >"$work/backup.env"
+  printf 'BACKUP_DIR=%s\nBACKUP_KEEP=1\nBACKUP_REMOTE=%s\nBACKUP_REMOTE_KEEP=2\nBACKUP_MIN_FREE_GB=1\n' \
+    "$work/scheduled" "$work/remote" >"$work/backup.env"
   BACKUP_ENV_FILE=$work/backup.env "$root/scripts/scheduled-backup.sh"
   entries() { find "$1" -mindepth 1 -maxdepth 1 -exec basename {} \; | sort | tr '\n' ' '; }
   new=$(entries "$work/scheduled" | tr -d ' ')
@@ -442,8 +446,8 @@ if [ ${#targets[@]} -gt 0 ]; then
     rm -rf "$work/remote-age"
     mkdir -p "$work/remote-age"
     sleep 1 # a new backup name (the time, to the second)
-    printf 'BACKUP_DIR=%s\nBACKUP_REMOTE=%s\nBACKUP_AGE_RECIPIENT=%s\n' "$work/scheduled" "$work/remote-age" \
-      "$recipient" >"$work/backup.env"
+    printf 'BACKUP_DIR=%s\nBACKUP_REMOTE=%s\nBACKUP_AGE_RECIPIENT=%s\nBACKUP_MIN_FREE_GB=1\n' "$work/scheduled" \
+      "$work/remote-age" "$recipient" >"$work/backup.env"
     BACKUP_ENV_FILE=$work/backup.env "$root/scripts/scheduled-backup.sh"
     sealed=$(entries "$work/remote-age" | tr -d ' ')
     [[ $sealed =~ ^[0-9]{8}-[0-9]{6}$ ]] || fail "expected one backup at the remote, found: $sealed"

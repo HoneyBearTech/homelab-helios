@@ -11,10 +11,15 @@
 # DIR gets one <service>--<path>.tar.gz per mount, the settings (.env and any <service>.env) under env/, a MANIFEST
 # naming each archive's service, container path, source and image, NETWORKS with the address range of each network
 # the stack uses but doesn't create (so a rebuilt host can recreate it the same), VERSION (the checkout's
-# `git describe`), and SHA256SUMS, all readable only by the user who ran it: the archives hold logins, tokens and
-# private keys. Copy it off the host (scripts/scheduled-backup.sh does). Restore with scripts/restore.sh. It runs
+# `git describe`), SIZES (each service's size before compression, which the next backup's check for room reads), and
+# SHA256SUMS, all readable only by the user who ran it: the archives hold logins, tokens and private keys. Copy it
+# off the host (scripts/scheduled-backup.sh does). Restore with scripts/restore.sh. It runs
 # `docker compose` from the checkout, so the standard Compose variables (COMPOSE_PROJECT_NAME, COMPOSE_FILE,
 # COMPOSE_ENV_FILES) select another project, as the smoke test does.
+#
+# A backup that won't fit on the disk is refused before anything is stopped or written. BACKUP_MIN_FREE_GB (default 20)
+# is how many GB must still be free when the backup is at its largest. BACKUP_ENCRYPT_DIR, set by
+# scripts/scheduled-backup.sh, is where it will make an encrypted copy of the backup: room for that is checked too.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -32,8 +37,16 @@ if [ -e "$dest" ] && [ -n "$(ls -A "$dest")" ]; then
   exit 1
 fi
 umask 077
-mkdir -p "$dest/env"
-dest=$(cd "$dest" && pwd)
+if [[ $dest != /* ]]; then dest=$root/$dest; fi
+
+min_free=${BACKUP_MIN_FREE_GB:-20}
+check_min_free "$min_free"
+# How long a container may take to exit after its stop failed (see stop_service).
+stop_wait=${BACKUP_STOP_WAIT:-120}
+if ! [[ $stop_wait =~ ^[0-9]+$ ]]; then
+  echo "error: BACKUP_STOP_WAIT must be a number of seconds, not '$stop_wait'" >&2
+  exit 1
+fi
 
 # Every service needs a container (running or stopped) to read its mounts from. A tool that has never been started
 # (a service in tool_profiles, such as Quickstart) has no data yet and is skipped.
@@ -53,6 +66,81 @@ for service in $(docker compose config --services); do
   services+=("$service")
 done
 
+# The largest size in $1, a backup's SIZES file, in bytes. Prints nothing if the file is missing or holds anything this
+# script doesn't write.
+largest_recorded() {
+  local line largest="" row=$'^[^\t]+\t(0|[1-9][0-9]{0,15})$'
+  if [ ! -f "$1" ]; then return 0; fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line == '#'* ]]; then continue; fi
+    if ! [[ $line =~ $row ]]; then return 0; fi
+    if [ -z "$largest" ] || [ "${BASH_REMATCH[1]}" -gt "$largest" ]; then largest=${BASH_REMATCH[1]}; fi
+  done <"$1"
+  printf '%s' "$largest"
+}
+
+# The room this backup needs: its finished size (KiB), and the largest service's data uncompressed (bytes), which is on
+# the disk as well until it's compressed. Both come from the newest finished backup in the same folder (SHA256SUMS is
+# written last, so a backup without it isn't finished).
+finished=""
+largest=""
+previous=""
+for dir in "$(dirname "$dest")"/*; do
+  if [[ ${dir##*/} =~ ^[0-9]{8}-[0-9]{6}$ ]] && [ -f "$dir/SHA256SUMS" ]; then previous=$dir; fi
+done
+if [ -n "$previous" ]; then
+  finished=$(disk_use "$previous")
+  largest=$(largest_recorded "$previous/SIZES")
+fi
+# What no earlier backup says is measured from the data itself, while the services run. It isn't compressed, so as a
+# finished size it's on the high side.
+if [ -z "$finished" ] || [ -z "$largest" ]; then
+  echo "Measuring the data to back up, as no earlier backup says how big it is (this can take a while)"
+  total=0
+  largest=0
+  for service in "${services[@]}"; do
+    id=$(docker compose ps --all --quiet "$service")
+    # Not read straight from the function: docker failing there would go unnoticed and count as no data.
+    mounts=$(data_mounts "$id")
+    size=0
+    while IFS=$'\t' read -r mount _; do
+      if [ -z "$mount" ]; then continue; fi
+      status=0
+      is_dir "$id" "$mount" || status=$?
+      # 1: not a directory, so not backed up. Anything else but 0 is docker failing.
+      if [ "$status" -eq 1 ]; then continue; fi
+      if [ "$status" -ne 0 ] || ! bytes=$(measure_mount "$id" "$mount"); then
+        echo "error: couldn't measure $service $mount; nothing was stopped" >&2
+        exit 1
+      fi
+      size=$((size + bytes))
+    done <<<"$mounts"
+    total=$((total + size))
+    if [ "$size" -gt "$largest" ]; then largest=$size; fi
+  done
+  finished=${finished:-$(((total + 1023) / 1024))}
+fi
+
+# df needs a directory that exists, and nothing is created before the check.
+existing=$dest
+while [ ! -d "$existing" ]; do existing=$(dirname "$existing"); done
+need=$((finished + (largest + 1023) / 1024))
+encrypt_dir=${BACKUP_ENCRYPT_DIR:-}
+if [ -n "$encrypt_dir" ]; then
+  # The encrypted copy is about as big as the finished backup. On the same disk, there must be room for both together.
+  read_disk "$existing"
+  backups_disk=$disk_source
+  read_disk "$encrypt_dir"
+  if [ "$disk_source" = "$backups_disk" ]; then need=$((need + finished)); fi
+fi
+require_space "$existing" "$need" "$min_free" "the backup" "nothing was stopped"
+if [ -n "$encrypt_dir" ]; then
+  require_space "$encrypt_dir" "$finished" "$min_free" "the encrypted copy of the backup" "nothing was stopped"
+fi
+
+mkdir -p "$dest/env"
+dest=$(cd "$dest" && pwd)
+
 # What was running when the backup began. start_again starts whichever of it is stopped now: the service stopped for
 # its backup, and any service Compose stopped along with it (one that depends on it). On exit every one of them must
 # be running again, or the backup fails and names them (the scheduled backup then reports it down).
@@ -62,12 +150,7 @@ running=$(docker compose ps --services --status running)
 # (NFS), Docker gives up waiting for it to exit ("tried to kill container, but did not receive an exit event").
 # Starting it again then does nothing, as it still runs, and once it exits nothing restarts it: `restart:
 # unless-stopped` doesn't after a stop, and autoheal only restarts running containers. So after a failed stop the
-# backup waits up to BACKUP_STOP_WAIT seconds (default 120) for the container to exit.
-stop_wait=${BACKUP_STOP_WAIT:-120}
-if ! [[ $stop_wait =~ ^[0-9]+$ ]]; then
-  echo "error: BACKUP_STOP_WAIT must be a number of seconds, not '$stop_wait'" >&2
-  exit 1
-fi
+# backup waits up to BACKUP_STOP_WAIT seconds (stop_wait, default 120) for the container to exit.
 # The service (and its container) whose stop failed and that was still running stop_wait seconds later.
 stuck=""
 stuck_id=""
@@ -136,6 +219,7 @@ finish() {
 trap finish EXIT
 
 printf '# archive\tservice\tmount\tsource\timage\n' >"$dest/MANIFEST"
+printf '# service\tbytes before compression\n' >"$dest/SIZES"
 for service in "${services[@]}"; do
   id=$(docker compose ps --all --quiet "$service")
   image=$(docker inspect --format '{{.Config.Image}}' "$id")
@@ -183,6 +267,13 @@ for service in "${services[@]}"; do
     archives+=("$archive")
   done
   start_again
+  # All of the service's archives are on the disk uncompressed at this moment: the next backup needs that much room.
+  size=0
+  for archive in "${archives[@]}"; do
+    bytes=$(wc -c <"$dest/${archive%.gz}")
+    size=$((size + bytes))
+  done
+  printf '%s\t%s\n' "$service" "$size" >>"$dest/SIZES"
   for archive in "${archives[@]}"; do
     "$compress" -c "$dest/${archive%.gz}" >"$dest/$archive"
     rm "$dest/${archive%.gz}"

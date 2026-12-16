@@ -15,6 +15,8 @@
 #   BACKUP_AGE_RECIPIENT  an age public key (age1...): the copy off the host is then one archive of the backup,
 #                       encrypted to that key (backup.tar.age, with its SHA256SUMS), and only the key's owner can read
 #                       it; empty = the backup is copied as it is
+#   BACKUP_MIN_FREE_GB  how many GB must stay free on each disk the backup is written to (default: 20); a backup that
+#                       would leave less is refused before anything stops
 #   BACKUP_PING_URL     an Uptime Kuma push URL, told "up" after a good run and "down" after a failed one
 #
 # Only directories named like a backup (<date>-<time>) are ever pruned, here or at BACKUP_REMOTE. A copy is complete
@@ -33,6 +35,7 @@ BACKUP_REMOTE=
 BACKUP_REMOTE_KEEP=14
 BACKUP_PING_URL=
 BACKUP_AGE_RECIPIENT=
+BACKUP_MIN_FREE_GB=20
 env_file=${BACKUP_ENV_FILE:-$root/backup.env}
 if [ -f "$env_file" ]; then
   # Read as data, never sourced: only these keys, one KEY=value per line.
@@ -43,7 +46,8 @@ if [ -f "$env_file" ]; then
     value=${value#\"}
     value=${value%\"}
     case $key in
-      BACKUP_DIR | BACKUP_KEEP | BACKUP_REMOTE | BACKUP_REMOTE_KEEP | BACKUP_PING_URL | BACKUP_AGE_RECIPIENT)
+      BACKUP_DIR | BACKUP_KEEP | BACKUP_REMOTE | BACKUP_REMOTE_KEEP | BACKUP_PING_URL | BACKUP_AGE_RECIPIENT | \
+        BACKUP_MIN_FREE_GB)
         printf -v "$key" '%s' "$value" ;;
       *)
         echo "error: unknown setting '$key' in $env_file" >&2
@@ -58,6 +62,7 @@ for key in BACKUP_KEEP BACKUP_REMOTE_KEEP; do
     exit 1
   fi
 done
+check_min_free "$BACKUP_MIN_FREE_GB"
 if [ -n "$BACKUP_AGE_RECIPIENT" ]; then
   if ! [[ $BACKUP_AGE_RECIPIENT =~ ^age1[02-9ac-hj-np-z]{58}$ ]]; then
     echo "error: BACKUP_AGE_RECIPIENT must be an age public key (age1 and 58 more characters)" >&2
@@ -77,8 +82,13 @@ ping_monitor() {
     --data-urlencode "status=$1" --data-urlencode "msg=$2" "${BACKUP_PING_URL%%\?*}" >/dev/null ||
     echo "warning: couldn't reach the push monitor" >&2
 }
+# The folder of the encrypted copy while there is one (see below).
+sealed=
+# The only EXIT trap: removes the encrypted copy here, then reports how the run went. One function, because under
+# `set -e` a trap made of several commands ends at the first that fails, and the "down" would never be sent.
 report() {
   status=$?
+  if [ -n "$sealed" ]; then rm -rf "$sealed" || echo "warning: couldn't remove $sealed; delete it" >&2; fi
   if [ "$status" -ne 0 ]; then ping_monitor down "backup failed (exit $status), see the journal"; fi
   exit "$status"
 }
@@ -94,24 +104,24 @@ outdated() {
 }
 
 name=$(date +%Y%m%d-%H%M%S)
-mkdir -p "$BACKUP_DIR"
-"$root/scripts/backup.sh" "$BACKUP_DIR/$name"
+# Where the encrypted copy is made, if there is one: backup.sh checks that it will fit too.
+encrypt_dir=
+if [ -n "$BACKUP_REMOTE" ] && [ -n "$BACKUP_AGE_RECIPIENT" ]; then encrypt_dir=${TMPDIR:-/tmp}; fi
+# BACKUP_DIR isn't created here: backup.sh does it once it knows the backup fits, so a refused one leaves nothing.
+BACKUP_MIN_FREE_GB=$BACKUP_MIN_FREE_GB BACKUP_ENCRYPT_DIR=$encrypt_dir "$root/scripts/backup.sh" "$BACKUP_DIR/$name"
 size=$(du -sh "$BACKUP_DIR/$name" | cut -f1 | tr -d ' ')
 
 if [ -n "$BACKUP_REMOTE" ]; then
   remote=${BACKUP_REMOTE%/}
   source_dir=$BACKUP_DIR/$name
   if [ -n "$BACKUP_AGE_RECIPIENT" ]; then
+    # Checked again, now with the backup's real size: the backup can take hours, and the disk may have filled meanwhile.
+    used=$(disk_use "$BACKUP_DIR/$name")
+    require_space "$encrypt_dir" "$used" "$BACKUP_MIN_FREE_GB" "the encrypted copy of the backup" \
+      "the new backup is kept in $BACKUP_DIR/$name but not copied off the host, and no old backup was deleted"
     # The whole backup in one archive, encrypted to the recipient before it leaves the host; the host can write it
     # but not read it back. Decrypted (age -d -i <key> backup.tar.age | tar -x), it is the backup as written here.
-    sealed=$(mktemp -d)
-    # Removes the encrypted copy here, keeping the exit status for report.
-    unseal() {
-      local status=$?
-      rm -rf "$sealed"
-      return "$status"
-    }
-    trap 'unseal; report' EXIT
+    sealed=$(mktemp -d "$encrypt_dir/homelab-helios-backup.XXXXXX")
     mkdir -m 700 "$sealed/$name"
     (umask 077 && tar -C "$BACKUP_DIR" -cf - "$name" | age -r "$BACKUP_AGE_RECIPIENT" -o "$sealed/$name/backup.tar.age")
     (cd "$sealed/$name" && sha256 backup.tar.age >SHA256SUMS && chmod 600 SHA256SUMS)

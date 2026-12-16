@@ -1,11 +1,13 @@
-"""A stand-in for the `docker` CLI, enough of it for scripts/backup.sh, for tests/test_backup_stop.py.
+"""A stand-in for the `docker` CLI, enough of it for scripts/backup.sh, for the tests that use tests/fake_stack.py.
 
 The stack is in the JSON file $FAKE_DOCKER_STATE: its services, each `running`, `exited` or `dying` (a stop failed and
 the container exits at `exits_at`, a time.time() value), plus the services whose stop fails (`fail_stop`: seconds
 until the container exits after all) and that fail to start (`fail_start`). Every service has one data mount,
-/config; a service's `data` entry, a folder here that stands in for it, is what `find` searches (without one it finds
-nothing). `compose stop` and `compose start` are appended to `log` with the container's state at the time, so a test
-can tell whether a start came before or after the container had exited.
+/config, unless `mounts` gives it others: each container path with the folder here that stands in for it (null: an
+empty one), which is what `find` searches and what is measured. `exclude` has a service's backup.exclude label.
+`docker run` fails as it does without a daemon when `fail_run` is the program it would run. `compose stop` and
+`compose start` are appended to `log` with the container's state at the time, so a test can tell whether a start came
+before or after the container had exited.
 
 A failed stop behaves as Docker does when a process can't exit (stuck on an NFS write): the command fails, and the
 container keeps running until it exits on its own; `compose start` skips a container that is still running.
@@ -17,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -103,9 +106,11 @@ def inspect(stack: dict, args: list[str]) -> int:
     elif ".State.Running" in template:
         print("true" if state(stack, service) in {"running", "dying"} else "false")
     elif ".RW" in template:
-        print(f"/config\t/srv/{service}/config")
+        print("\n".join(f"{mount}\t/srv/{service}{mount}" for mount in mounts(stack, service)))
     elif ".Mounts" in template:
-        print("/config")
+        print("\n".join(mounts(stack, service)))
+    elif "backup.exclude" in template:
+        print(stack["exclude"].get(service, ""))
     elif ".Config.Image" in template:
         print(f"example/{service}:1")
     else:
@@ -113,17 +118,49 @@ def inspect(stack: dict, args: list[str]) -> int:
     return 0
 
 
+def mounts(stack: dict, service: str) -> dict[str, str | None]:
+    return stack["mounts"].get(service, {"/config": None})
+
+
+def folder_of(stack: dict, args: list[str], mount: str) -> str | None:
+    """The folder that stands in for the container's mount."""
+    service = service_of(args[args.index("--volumes-from") + 1].removesuffix(":ro"))
+    return mounts(stack, service)[mount]
+
+
+def measure(stack: dict, args: list[str]) -> int:
+    """The script's own `sh -c` command, with the folder that stands in for the mount in its place."""
+    command, name, mount, *paths = args[args.index("-c") + 1 :]
+    with tempfile.TemporaryDirectory() as empty:
+        folder = folder_of(stack, args, mount) or empty
+        paths = [folder + path.removeprefix(mount) if path.startswith(mount) else path for path in paths]
+        # S603, S607: the script's fixed command and the test's own folder; tests/fake_stat.py is the stat it finds.
+        return subprocess.run(["sh", "-c", command, name, folder, *paths], check=False).returncode  # noqa: S603, S607
+
+
 def find(stack: dict, args: list[str]) -> int:
     """The real `find`, with the folder that stands in for the mount in its place."""
     mount, *tests = args[args.index("find") + 1 :]
-    service = service_of(args[args.index("--volumes-from") + 1].removesuffix(":ro"))
-    folder = stack["services"][service].get("data")
+    folder = folder_of(stack, args, mount)
     if folder is None:
         return 0
     # S603, S607: the test's own folder and the script's fixed expression; no shell.
     out = subprocess.run(["find", folder, *tests], capture_output=True, text=True, check=False)  # noqa: S603, S607
     print(out.stdout.replace(folder, mount), end="")
     return out.returncode
+
+
+def run(stack: dict, args: list[str]) -> int:
+    if stack["fail_run"] in args:
+        print("docker: Cannot connect to the Docker daemon", file=sys.stderr)
+        return 125
+    if "sh" in args:
+        return measure(stack, args)
+    if "find" in args:
+        return find(stack, args)
+    if "tar" in args:
+        sys.stdout.write("an archive\n")
+    return 0  # `test -d` on the mount
 
 
 def main(args: list[str]) -> int:
@@ -135,11 +172,7 @@ def main(args: list[str]) -> int:
     if args[:2] == ["network", "inspect"]:
         return 0
     if args[0] == "run":
-        if "find" in args:
-            return find(stack, args)
-        if "tar" in args:
-            sys.stdout.write("an archive\n")
-        return 0  # `test -d` on the mount
+        return run(stack, args)
     print(f"fake docker: unexpected command {args}", file=sys.stderr)
     return 2
 

@@ -5,6 +5,43 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-12-16: a backup that won't fit doesn't start
+
+Job `backup-space-check` (#121).
+
+**Decision.** `scripts/backup.sh` refuses to start unless the disk has room for
+the finished backup, the largest service's data uncompressed, the scheduled
+backup's encrypted copy if it is made on the same disk, and `BACKUP_MIN_FREE_GB`
+(default 20) on top. Sizes come from the newest finished backup in the same
+folder; what it doesn't say is measured from the data.
+
+**Why.** A full disk damages the services: they lose what they are writing. The
+check is in `backup.sh`, not only in `scheduled-backup.sh`, because a backup by
+hand fills the disk just the same. The last backup is used because measuring the
+data is slow on a busy disk. The uncompressed size is recorded (`SIZES`) because
+it can't be derived: databases can shrink to a small part of their size. The
+needs are added up although the uncompressed and the encrypted copy don't exist
+at the same moment: simpler, and wrong only on the safe side.
+
+**Not done.** Deleting old or unfinished backups to make room. Guessing the
+uncompressed size as "as much again as the backup" when `SIZES` is missing (in
+the plan's first draft): too little for databases, so it is measured instead.
+
+**Declined findings.**
+- Measuring tolerates every error on a single file, not only a vanished one, so
+  an unreadable folder would be counted too small: the archive step reads the
+  same files as the same user, so a lasting error fails the backup itself.
+- Two disks that report the same name (two `tmpfs`) count as one: this only
+  refuses too often, never too late. Two ZFS datasets that share their free space
+  count as two: not this stack's setup, and the second check, right before the
+  encrypted copy, sees the space that is really left.
+- A wrong `BACKUP_MIN_FREE_GB` stops the scheduled backup without a "down"
+  report, like every other wrong line in `backup.env`: the monitor still alerts
+  when the next "up" is overdue. The same goes for a run stopped from outside
+  (`systemctl stop`), which also was so before. Both are on the roadmap.
+- The plan names the incident that led to this job: it gives no address, size or
+  secret, and explains why the check exists.
+
 ## 2026-11-29: no Stream path step for Tunarr
 
 Job `tunarr-stream-path-docs` (#109). Corrects the entry below: "streams in

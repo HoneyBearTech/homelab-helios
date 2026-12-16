@@ -391,7 +391,8 @@ restore leaves those paths alone, and on a new host Plex, Kometa and AURA re-cre
    backup off the host can be read, and with it any of them can.
 4. **Settings**: `cp backup.env.example backup.env && chmod 600 backup.env`, then set
    `BACKUP_REMOTE=backup-host:/volume1/<folder>`, `BACKUP_AGE_RECIPIENT=age1...` (the public key from step 3; leave
-   it empty to copy the backups as they are) and, optionally, the retention and `BACKUP_PING_URL`. For the ping, add
+   it empty to copy the backups as they are) and, optionally, the retention, the space to keep free
+   (`BACKUP_MIN_FREE_GB`, [below](#when-a-backup-doesnt-fit)) and `BACKUP_PING_URL`. For the ping, add
    a monitor of type **Push** in Uptime Kuma with a heartbeat interval of 25 hours, and copy its URL.
 5. **Try it**: `scripts/scheduled-backup.sh`. Each service stops only while its own data is copied, and the
    archives are compressed after it has started again. With `BACKUP_AGE_RECIPIENT`, the copy off the host is one
@@ -422,6 +423,50 @@ can't be deployed in the middle of a backup or restore (a deploy's `docker compo
 being copied). If a deploy is running, they wait for it (up to 30 minutes, then fail without stopping anything);
 the agent skips its runs while they hold the lock and deploys the merge afterwards. Where the agent has never run,
 there is no lock and they don't wait.
+
+### When a backup doesn't fit
+
+Before it stops any service, the backup checks that it will fit on the disk. It needs room for:
+
+- the finished backup: as big as the last finished one in `BACKUP_DIR`;
+- the largest service's data uncompressed, as each service is copied first and compressed afterwards;
+- the encrypted copy, if there is one: about as big as the finished backup, and made in the system's temporary folder
+  (`/tmp`). If that folder is on another disk, that disk is checked on its own;
+- `BACKUP_MIN_FREE_GB` (default 20), which must stay free on each of these disks.
+
+The first backup, and the first one after an upgrade from a version without this check, can't read those sizes from an
+earlier backup. They add up the sizes of the files to back up instead, which can take many minutes on a slow disk; the
+services keep running meanwhile.
+
+If there's too little room, the backup fails with an error that gives the room needed and the room free, and the
+monitor is told "down". Nothing was stopped, written or deleted. Old backups don't count as free space, because they
+are deleted only after a new one has succeeded. To get backups going again, do one of these:
+
+- free space on the disk the error names, or delete a backup folder you no longer need from `BACKUP_DIR` (one without
+  a `SHA256SUMS` was cut off and is of no use);
+- set a lower `BACKUP_MIN_FREE_GB` in `backup.env`. For a backup run by hand, which doesn't read `backup.env`, put it
+  on the command line: `BACKUP_MIN_FREE_GB=5 scripts/backup.sh`;
+- if the error is about the encrypted copy, make that copy on another disk. Some systems keep `/tmp` in memory, where
+  20 GB may never be free. Create a folder that only your user can read, and set `TMPDIR` for the service
+  (`backup.env` doesn't accept it):
+
+  ```sh
+  install -d -m 700 /path/on/a/bigger/disk
+  systemctl --user edit homelab-helios-backup.service
+  ```
+
+  In the editor, add these lines and save. The next run uses them:
+
+  ```ini
+  [Service]
+  Environment=TMPDIR=/path/on/a/bigger/disk
+  ```
+
+The encrypted copy's room is checked again just before it is made, as the disk may have filled during the backup. If
+it no longer fits, the run fails, but the new backup stays in `BACKUP_DIR` and no old one is deleted. The check can't
+promise that the disk never fills: something else may use the space while the backup runs.
+
+### Restoring a copy
 
 Restore a copy from the backup server as [rebuilding.md](rebuilding.md) describes; `scripts/restore.sh` verifies
 its `SHA256SUMS` first, and a copy that was cut off has none yet, so it is refused. An encrypted copy is decrypted
