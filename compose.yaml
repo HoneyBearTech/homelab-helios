@@ -196,7 +196,7 @@ services:
   # writing sets for Kometa. The media is mounted at the same path as in Plex, as AURA requires.
   aura:
     <<: *hardened
-    image: ghcr.io/mediux-team/aura:v1.0.11@sha256:03c7426a30dc8142adb37bc0b4ce5a994b06dbe71809f9c1ac6ae3665faad757
+    image: ghcr.io/mediux-team/aura:v1.1.4@sha256:b6bafb6d6ea96cc6018f9cc38e305782db44aa06c0d660d8e26f6ebae86c1bb3
     container_name: aura
     restart: unless-stopped
     # Writes only its data and temporary files: the image itself stays read-only.
@@ -281,7 +281,7 @@ services:
   # work instead (docs/kometa-quickstart.md).
   quickstart:
     <<: *hardened
-    image: kometateam/quickstart:v0.10.16@sha256:ac1a188b389dd320c0bf11f2b927765f09d92081590bfa9ff4f22694c322f5d6
+    image: kometateam/quickstart:v0.10.18@sha256:1cf17ff71c75f443bf100d6a49b1b60836c5d4c674c192b326ee76d0428c0ab6
     container_name: quickstart
     profiles: [tools]
     # Not restarted after a reboot: it is reachable without a login only while someone has it running.
@@ -308,7 +308,7 @@ services:
   # token, the mode, notifications) lives in its data directory; the schedule and Plex's path come from here.
   imagemaid:
     <<: *hardened
-    image: kometateam/imagemaid:v1.2.2@sha256:2a425468a2527860141edb5e1d1ac7c97ccc509bd7f3287212d95dbb18428ac3
+    image: kometateam/imagemaid:v1.3.0@sha256:82d5928bbc6c3e6b0c7e3ba2aa69b930f09b7c91ed4c89ff6d073ed2a1c49077
     container_name: imagemaid
     restart: unless-stopped
     # Writes only its data and temporary files: the image itself stays read-only.
@@ -352,7 +352,7 @@ services:
   # the pair built into every Dozzle image, which anyone can use.
   dozzle-agent:
     <<: *hardened
-    image: amir20/dozzle:v11.4.2@sha256:08cd5230e21e364241f3dcf26191f293166f7835654eb7e41168b9c685f0947b
+    image: amir20/dozzle:v11.6.2@sha256:eb26b30adc2284e7b1a0ba2aeda78b1665c5271942c4b00c9d68e5a313ea4ac9
     container_name: dozzle-agent
     restart: unless-stopped
     # Writes nothing outside temporary files: the image itself stays read-only. /data holds the notification settings
@@ -425,7 +425,7 @@ services:
   # starting or deleting containers, exec, images, volumes and every other POST are refused.
   socket-proxy:
     <<: *hardened
-    image: lscr.io/linuxserver/socket-proxy:3.4.7@sha256:18289eeb306e8e3b70901ffec23eafbb318d73b4514d0bd737dbfc7c5b4fe506
+    image: lscr.io/linuxserver/socket-proxy:3.4.9@sha256:0d164a964d46a6981b97fd82809175f7348720f43db7b54856aebbfbfb3c35f2
     container_name: socket-proxy
     restart: unless-stopped
     read_only: true
