@@ -107,7 +107,7 @@ services:
   # Watches Plex: activity, history, statistics and notifications.
   tautulli:
     <<: *hardened
-    image: lscr.io/linuxserver/tautulli:version-v2.19.1@sha256:5e8f80cc18f03c606a3567c8a9b37d80812ed8017d2e2f8ff2e2a91b54a3aef1
+    image: lscr.io/linuxserver/tautulli:version-v2.19.1@sha256:aad25773db17a9e6d8866278995db03f1d6616774e43c23160ca1ec5e60b9a58
     container_name: tautulli
     restart: unless-stopped
     # Its root filesystem stays writable: the init (s6-overlay) rewrites /etc/passwd to give abc PUID/PGID, and on a
