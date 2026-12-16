@@ -1,4 +1,5 @@
-# Helpers shared by backup.sh, restore.sh and smoke-test.sh, which source this file; it isn't run on its own.
+# Helpers shared by backup.sh, scheduled-backup.sh, restore.sh and smoke-test.sh, which source this file; it isn't run
+# on its own.
 # Written for bash 3.2 and later (macOS ships 3.2).
 # shellcheck shell=bash
 
@@ -128,6 +129,67 @@ is_dir() { docker run --rm --network none --volumes-from "$1:ro" "$busybox" test
 moved_aside() {
   docker run --rm --network none --volumes-from "$1:ro" "$busybox" \
     find "$2" -mindepth 1 -maxdepth 1 -name 'data.ms.broken-*' </dev/null
+}
+
+# The bytes a tar of container $1's mount at $2 takes, without the paths left_out names: the size of every regular file,
+# plus 1 KiB per entry for its header and padding. The service may be running: a file that vanishes meanwhile is only
+# reported (by find or stat). Anything else that goes wrong fails rather than count as 0: find always lists the mount
+# itself, so no entry at all is a failure too.
+measure_mount() {
+  local paths path size prune=()
+  # find reads -path as a pattern, and nothing keeps pattern characters out of a nested mount's path.
+  paths=$(left_out "$1" "$2" | sed 's/[][*?\\]/\\&/g') || return 1
+  while IFS= read -r path; do
+    if [ -n "$path" ]; then prune+=(-path "$path" -prune -o); fi
+  done <<<"$paths"
+  size=$(docker run --rm --network none --volumes-from "$1:ro" "$busybox" sh -c '
+    find "$@" -exec stat -c "%s %F" {} + |
+      awk "{ n++ } \$2 == \"regular\" { size += \$1 } END { if (!n) exit 1; printf \"%.0f\", size + n * 1024 }"' \
+    measure "$2" "${prune[@]+"${prune[@]}"}" </dev/null) || return 1
+  [[ $size =~ ^[1-9][0-9]{0,15}$ ]] || return 1
+  printf '%s' "$size"
+}
+
+# Fails unless $1, a BACKUP_MIN_FREE_GB, is a whole number the shell can calculate with (no leading zero: it would be
+# read as octal). 1 GB is 1024 MB here, as in `df -h`.
+check_min_free() {
+  if ! [[ $1 =~ ^(0|[1-9][0-9]{0,5})$ ]]; then
+    echo "error: BACKUP_MIN_FREE_GB must be a whole number from 0 to 999999, not '$1'" >&2
+    return 1
+  fi
+}
+
+# The room directory $1 takes on its disk, in KiB.
+disk_use() { du -sk "$1" | cut -f1; }
+
+# Sets disk_source (the filesystem's name) and disk_free (KiB) for the disk that holds directory $1. The name and the
+# mount point may contain spaces, so it looks for the numbers between them.
+read_disk() {
+  local out line='^(.*[^ ]) +[0-9]+ +-?[0-9]+ +(-?[0-9]{1,17}) +([0-9]+%|-) +/'
+  out=$(LC_ALL=C df -Pk "$1") || out=""
+  if ! [[ ${out#*$'\n'} =~ $line ]]; then
+    echo "error: couldn't read from df how much is free on the disk that holds $1" >&2
+    return 1
+  fi
+  disk_source=${BASH_REMATCH[1]}
+  disk_free=${BASH_REMATCH[2]}
+  # Negative when only the space reserved for root is left.
+  if [ "$disk_free" -lt 0 ]; then disk_free=0; fi
+}
+
+# Fails unless the disk that holds directory $1 has room for $2 KiB and, on top, $3 GB (BACKUP_MIN_FREE_GB). $4 says
+# what the room is for, $5 how things stand if there's too little.
+require_space() {
+  local gb=1048576 need free
+  need=$(($2 + $3 * gb))
+  read_disk "$1" || return 1
+  if [ "$disk_free" -ge "$need" ]; then return 0; fi
+  # In tenths of a GB, rounded up and down, so the two never look the same.
+  need=$(((need * 10 + gb - 1) / gb))
+  free=$((disk_free * 10 / gb))
+  echo "error: not enough room for $4 on the disk that holds $1: it needs $((need / 10)).$((need % 10)) GB free" \
+    "($3 GB of that must stay free: BACKUP_MIN_FREE_GB) and has $((free / 10)).$((free % 10)) GB; $5" >&2
+  return 1
 }
 
 # The archive name for service $1's mount at $2: <service>--<container path, / as _>.tar.gz

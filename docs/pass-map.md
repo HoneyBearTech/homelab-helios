@@ -5,6 +5,19 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-12-16: `backup-space-check`
+
+A backup that won't fit on the disk no longer starts. `scripts/backup.sh`
+compares the room it needs with the room free before it stops a service or
+writes anything, and fails with both numbers; the scheduled backup then reports
+"down". The estimate comes from the last finished backup, whose new `SIZES` file
+records each service's size before compression; without one the data is measured
+once. The scheduled backup's encrypted copy is counted on whichever disk it is
+made, and checked again right before it is made. New setting:
+`BACKUP_MIN_FREE_GB` (default 20). Also fixed: a failed encrypted copy or a
+failed transfer didn't reach the push monitor. QA and both security reviews found
+nothing that had to be fixed; the audit found that missing report. (#121)
+
 ## 2026-11-29: `tunarr-stream-path-docs`
 
 Corrected Tunarr's setup steps from #108: Tunarr 2026.11.3 has no "Settings →

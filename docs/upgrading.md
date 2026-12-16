@@ -27,6 +27,10 @@ scripts/backup.sh                       # into backups/<date>-<time>/ in the che
 scripts/backup.sh /path/to/backup-dir   # or a directory of your choice (new or empty)
 ```
 
+The script first checks that the backup will fit on the disk with `BACKUP_MIN_FREE_GB` (default 20) to spare, and
+fails without stopping anything if it won't ([installing.md](installing.md#when-a-backup-doesnt-fit)). The first
+backup into a folder has no earlier one to go by, so it measures the data first, which can take many minutes.
+
 If stopping a service fails while its container is still on its way down (a process stuck writing to a network
 share can outlast Docker's stop), the backup waits up to `BACKUP_STOP_WAIT` seconds (default 120) for it to exit,
 then carries on. If it still runs then, the backup fails, but starts the services again only after waiting once
@@ -46,8 +50,9 @@ with age when `BACKUP_AGE_RECIPIENT` is set.
 The directory holds one `<service>--<path>.tar.gz` per mount, the settings under `env/`, a `MANIFEST` naming
 each archive's service, container path, host path and image, `NETWORKS` (the address range of any network the
 stack uses but doesn't create, for a rebuild; this stack creates all of its own), `VERSION` (the checkout's
-`git describe`) and `SHA256SUMS`. Everything in it is readable only by the user who ran the backup, and it contains
-Plex tokens. **Copy it off the host.**
+`git describe`), `SIZES` (how big each service's data was before compression, which the next backup's check for room
+reads; backups from before it was added have none and restore the same) and `SHA256SUMS`. Everything in it is
+readable only by the user who ran the backup, and it contains Plex tokens. **Copy it off the host.**
 
 ## Upgrading
 

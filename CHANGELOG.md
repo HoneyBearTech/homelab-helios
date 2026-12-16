@@ -99,6 +99,14 @@ All notable changes to homelab-helios are documented here. The format follows
   read them (`age -d -i <key> backup.tar.age | tar -x`). Needs `age` on the host; optional, and without it the
   backup is copied as before. The smoke test checks that only the archive leaves, that the key opens it into the
   backup `scripts/restore.sh` reads, and that another key doesn't.
+- **A backup that won't fit on the disk is refused before anything stops.** `scripts/backup.sh` estimates the room it
+  needs from the last finished backup beside the new one (its size, plus the largest service's data uncompressed, now
+  recorded in each backup's new `SIZES` file), and fails without stopping, writing or deleting anything if that would
+  leave less than `BACKUP_MIN_FREE_GB` free (new in `backup.env`, default 20). The scheduled backup counts its
+  encrypted copy too, checks again just before making it, and reports a refused backup as "down". The first run after
+  this change measures the data instead, which can take many minutes; the services keep running meanwhile. If `/tmp` is
+  small or kept in memory, the encrypted copy may need `TMPDIR` moved or the setting lowered
+  ([docs/installing.md](docs/installing.md#when-a-backup-doesnt-fit)).
 
 ### Changed
 
@@ -180,6 +188,9 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Fixed
 
+- The scheduled backup tells the push monitor "down" when making or sending the encrypted copy fails partway, such as
+  when the disk fills up. Removing the unfinished copy ended the script before the report, so the monitor noticed only
+  once the next "up" was overdue.
 - **Tunarr's channels play.** Plex answers Tunarr's file downloads with an error (HTTP 500), so Tunarr now mounts the
   media library read-only at `/media` and reads the files itself. Backups and restores leave a read-only mount alone.
   There's nothing to set in its web UI: it reads each file at the path Plex reports, when that path is under `/media`
