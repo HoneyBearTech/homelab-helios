@@ -32,7 +32,7 @@ come from their own projects; this stack doesn't include or manage them.
 | Actor | Does |
 | --- | --- |
 | Maintainer | Merges pull requests (a merge deploys), tags releases, configures each service in its web UI |
-| Renovate | Opens a pull request when an image (tag and digest), a check tool or an Action has a new version; patch, minor and major updates are auto-merged once the checks pass, after a three-day wait (Plex and Tunarr excepted) |
+| Renovate | Opens a pull request when an image (tag and digest), a check tool or an Action has a new version; updates are auto-merged once the checks pass, after a three-day wait (Plex, Tunarr and new major versions of the services excepted) |
 | CI | Lints, scans for secrets, tests the checker, resolves the Compose file, enforces the policy and smoke-tests the stack on amd64 (without a GPU) on every pull request |
 | Pull agent | On the maintainer's server, about every 90 seconds: fetches `main` and, when it moved, fast-forwards the checkout and runs `docker compose pull` and `docker compose up -d` (it lives in the maintainer's private orchestration repository) |
 | Release workflow | On a version tag: checks the policy, writes the SBOM, signs the checksums, publishes the GitHub Release |
@@ -78,8 +78,8 @@ are not backed up. Read-only configuration in `kometa/` is kept in git rather th
 
 1. Renovate (or the maintainer) opens a pull request that changes an image's tag and digest.
 2. CI resolves the Compose file, runs the policy check and the smoke test.
-3. The pull request is squash-merged (automatically for Renovate's version updates, majors included, and its
-   image rebuilds, once every check passes; Plex and Tunarr are merged by the maintainer).
+3. The pull request is squash-merged (automatically for Renovate's version updates and image rebuilds, once every
+   check passes; Plex, Tunarr and new major versions of the services are merged by the maintainer).
 4. Within about 90 seconds the pull agent on the host sees `main` move, fast-forwards its checkout and runs
    `docker compose pull && docker compose up -d --remove-orphans --wait`
    ([upgrading.md](upgrading.md#following-main)). A rollback is a revert pull request, deployed the same way.

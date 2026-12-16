@@ -42,22 +42,26 @@ Each release carries a CycloneDX SBOM listing every service's image and digest
 
 - **Renovate** ([`renovate.json`](../renovate.json)) checks Compose images, hash-pinned Python tools in
   `requirements-dev.txt`, GitHub Actions, GitLab pipeline images and the busybox helper in `scripts/lib.sh`.
-  Install and authorize the Renovate app for this repository to enable updates. Scheduled updates run before
-  6am on Monday in `America/Chicago` and carry the `dependencies` label. Minor and patch updates share one
+  Install and authorize the Renovate app for this repository to enable updates. Scheduled updates run all
+  day on Monday in `America/Chicago` (Renovate runs only every few hours, or once a day, so a shorter window can pass
+  without a run) and carry the `dependencies` label. Minor and patch updates share one
   group; majors stay separate and carry `major`. CodeQL Action uses are grouped together.
 - **Security updates** use OSV vulnerability alerts and the `security` label. Keep Dependabot alerts enabled.
   Renovate replaces Dependabot's version-update configuration; disabling Dependabot security updates is a
   separate maintainer settings follow-up.
-- **Updates merge automatically**, including patch, minor and major versions and image rebuilds that change only
-  a digest: Renovate turns on GitHub's auto-merge for each pull request, which is squash-merged once every required
-  check has passed (Compose policy, smoke test, Kometa validation, CodeQL and dependency review). Nothing skips a
-  check, and a failing update stays open for the maintainer. **Plex and Tunarr are the exceptions:** they are updated
-  by hand (below) and never merge automatically. Each gets its own pull request, so the weekly group still merges.
+- **Updates merge automatically**, including image rebuilds that change only a digest: Renovate turns on GitHub's
+  auto-merge for each pull request, which is squash-merged once every required check has passed (Compose policy, smoke
+  test, Kometa validation, CodeQL and dependency review). Nothing skips a check, and a failing update stays open for
+  the maintainer. **Plex, Tunarr and new major versions of the services are the exceptions:** they are merged by hand
+  (below) and never merge automatically. Each gets its own pull request, so the weekly group still merges.
 - **A new version waits three days after its release** (`minimumReleaseAge`), so a release that is pulled or fixed
   within days doesn't reach the server; the pull request then merges as above. Fixes for vulnerability alerts skip
   the wait. So does an image rebuild (a new digest under the same tag): Docker Hub dates a rebuild by the tag's
   last push, so a tag rebuilt about weekly would never get through the Monday-only schedule. A version update
   from a registry that reports no release date isn't held back either.
+- **A new major version of a service waits for the maintainer**: Renovate opens its pull request and never merges it,
+  because it can migrate data one way and a merge deploys it. Majors of the tools, Actions and CI images still merge
+  automatically.
 - **Take a backup before an update that can migrate data**; the nightly backup is the way back
   ([upgrading.md](upgrading.md#following-main)).
 - Plex mounts the media library read-write and can delete files when media

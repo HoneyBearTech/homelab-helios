@@ -5,6 +5,13 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-12-16: `renovate-all-monday`
+
+Renovate's schedule is all of Monday instead of before 06:00 America/Chicago,
+because its hosted runs come only every few hours and missed the window. It
+had opened no update pull request here since it was set up. New major versions
+of the services wait for the maintainer to merge them.
+
 ## 2026-12-16: `backup-space-check`
 
 A backup that won't fit on the disk no longer starts. `scripts/backup.sh`
