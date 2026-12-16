@@ -110,6 +110,9 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Changed
 
+- Renovate may open its weekly updates during the whole of Monday instead of only before 06:00
+  America/Chicago, a window its runs could miss. New major versions of the services no longer merge by
+  themselves: Renovate opens the pull request and the maintainer merges it.
 - Renovate's pull requests merge automatically once every required check passes, after a three-day wait: patch,
   minor and major updates and image rebuilds alike (rebuilds and vulnerability fixes skip the wait). Plex is still
   updated by hand.
