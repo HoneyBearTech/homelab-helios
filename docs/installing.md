@@ -435,7 +435,7 @@ Before it stops any service, the backup checks that it will fit on the disk. It 
 - `BACKUP_MIN_FREE_GB` (default 20), which must stay free on each of these disks.
 
 The first backup, and the first one after an upgrade from a version without this check, can't read those sizes from an
-earlier backup. They add up the sizes of the files to back up instead, which can take many minutes on a slow disk; the
+earlier backup. They add up the sizes of the files to back up instead, which can take hours on a slow disk; the
 services keep running meanwhile.
 
 If there's too little room, the backup fails with an error that gives the room needed and the room free, and the
