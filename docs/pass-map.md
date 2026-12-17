@@ -5,6 +5,13 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-12-17: `actionlint-ubuntu-26`
+
+`.github/actionlint.yaml` lists `ubuntu-26.04` as an accepted runner name, so
+Renovate's #120 (the move to the Ubuntu 26.04 runner) no longer fails the workflow
+lint: actionlint 1.7.12, the newest release, doesn't know the name yet. Only that
+name is accepted and no rule is turned off. Remove it once actionlint knows it.
+
 ## 2026-12-16: `renovate-all-monday`
 
 Renovate's schedule is all of Monday instead of before 06:00 America/Chicago,

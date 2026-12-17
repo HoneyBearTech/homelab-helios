@@ -1,0 +1,6 @@
+---
+# actionlint 1.7.12 doesn't know this GitHub-hosted runner name yet.
+# Remove the entry once a newer actionlint knows it.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
