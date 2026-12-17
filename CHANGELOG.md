@@ -104,8 +104,8 @@ All notable changes to homelab-helios are documented here. The format follows
   recorded in each backup's new `SIZES` file), and fails without stopping, writing or deleting anything if that would
   leave less than `BACKUP_MIN_FREE_GB` free (new in `backup.env`, default 20). The scheduled backup counts its
   encrypted copy too, checks again just before making it, and reports a refused backup as "down". The first run after
-  this change measures the data instead, which can take many minutes; the services keep running meanwhile. If `/tmp` is
-  small or kept in memory, the encrypted copy may need `TMPDIR` moved or the setting lowered
+  this change measures the data instead, which can take hours on a slow disk; the services keep running meanwhile. If `/tmp`
+  is small or kept in memory, the encrypted copy may need `TMPDIR` moved or the setting lowered
   ([docs/installing.md](docs/installing.md#when-a-backup-doesnt-fit)).
 
 ### Changed

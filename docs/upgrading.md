@@ -29,7 +29,7 @@ scripts/backup.sh /path/to/backup-dir   # or a directory of your choice (new or 
 
 The script first checks that the backup will fit on the disk with `BACKUP_MIN_FREE_GB` (default 20) to spare, and
 fails without stopping anything if it won't ([installing.md](installing.md#when-a-backup-doesnt-fit)). The first
-backup into a folder has no earlier one to go by, so it measures the data first, which can take many minutes.
+backup into a folder has no earlier one to go by, so it measures the data first, which can take hours on a slow disk.
 
 If stopping a service fails while its container is still on its way down (a process stuck writing to a network
 share can outlast Docker's stop), the backup waits up to `BACKUP_STOP_WAIT` seconds (default 120) for it to exit,
