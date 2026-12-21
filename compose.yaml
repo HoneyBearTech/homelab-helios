@@ -206,7 +206,7 @@ services:
     user: ${PUID:?set PUID in .env}:${PGID:?set PGID in .env}
     labels:
       <<: *labels
-      # The library isn't backed up here; /kometa is part of Kometa's data and backed up with it.
+      # The library isn't backed up here; /kometa is a folder in Kometa's data, which leaves it out of its backup.
       org.honeybeartech.helios.backup.skip: /media,/kometa
     healthcheck:
       <<: *healthcheck
@@ -243,9 +243,15 @@ services:
       <<: *labels
       # AURA's artwork, backed up with AURA's data.
       org.honeybeartech.helios.backup.skip: /auraassets
-      # Downloaded assets, which Kometa downloads again; overlays/ (the original posters it needs to remove an overlay)
-      # is kept.
-      org.honeybeartech.helios.backup.exclude: /config/assets
+      # Left out: nearly all of Kometa's data, and images that barely compress. assets is artwork Kometa downloads
+      # again; aura is the artwork AURA saves for it, which AURA downloads again (Force Redownload); overlays is the
+      # original posters, saved before Kometa puts an overlay on them: without them it takes a poster from Plex or
+      # TMDb, so one picked by hand can be lost; logs are old logs. What a restore then needs: docs/rebuilding.md.
+      org.honeybeartech.helios.backup.exclude: >-
+        /config/assets,
+        /config/aura,
+        /config/logs,
+        /config/overlays
     healthcheck:
       <<: *healthcheck
       # Kometa's own process (not tini, PID 1) is alive; the image has no pgrep.

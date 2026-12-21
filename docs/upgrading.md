@@ -39,8 +39,10 @@ running when it began fails and names it.
 
 It **never** archives the media library, Plex's cache or its transcode directory: the library is far too large
 and is protected by snapshots on the storage that holds it; the cache and transcodes are disposable. It also
-leaves out Plex's artwork (`Metadata`) and preview thumbnails (`Media`) and Kometa's downloaded `assets/` (the
-services' `backup.exclude` labels): they are most of the data, and the services re-create them. Tunarr's caches,
+leaves out Plex's artwork (`Metadata`) and preview thumbnails (`Media`), and Kometa's artwork (`assets/`, `aura/` and
+the original posters in `overlays/`) and `logs/` (the services' `backup.exclude` labels): they are most of the data,
+and the services re-create them, except an original poster picked by hand
+([rebuilding.md](rebuilding.md#kometas-artwork)). Tunarr's caches,
 stream segments, own backup archives and live search index (`data.ms`, a folder of sparse database files; the index's
 snapshots are kept) are left out the same way. Plex's databases are archived, so Plex stays stopped for a few minutes.
 A restore leaves the left-out paths as they are.

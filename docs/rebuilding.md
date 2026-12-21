@@ -136,15 +136,39 @@ docker exec tunarr nvidia-smi -L      # Tunarr's too
 For Intel or CPU rebuilds, use the corresponding [quick-start setup checks](quick-start.md): verify Intel’s
 render node and override, or CPU operation without a GPU override. NVIDIA’s `nvidia-smi` check does not apply.
 
+### Kometa's artwork
+
+The backup has Kometa's settings and cache, but not its artwork: the sets AURA saved for it (`aura/`), the original
+posters it saved before putting overlays on them (`overlays/`) and its downloads (`assets/`). Plex's own artwork isn't
+in the backup either. On a new server, put it back in this order, before Kometa's next run (`KOMETA_TIMES`):
+
+1. Stop Kometa: `docker compose stop kometa`.
+2. In AURA, open the saved items, choose **Select All**, then **Force Redownload**, and wait until the Download Queue
+   is empty. Do the same for the saved collections. AURA downloads the latest version of each set: one that was changed
+   or removed on MediUX since doesn't come back as it was.
+3. Move Kometa's cache aside: `config.cache`, `config.cache-wal` and `config.cache-shm` in
+   `CONFIG_ROOT/kometa/config`. It records which images Kometa already sent to Plex, and Kometa skips those, although
+   the new Plex no longer has them. Kometa makes a new cache, so its first run takes longer.
+4. Start Kometa: `docker compose up -d kometa`. Each library gets its overlays at its next scheduled run (some run
+   weekly: `schedule_overlays` in `kometa/config.yml`).
+
+For a poster with an overlay and neither a set from AURA nor a saved original, Kometa 2.5.5 takes a clean poster from
+Plex, or else from TMDb, and saves that as the new original. A poster picked by hand in Plex can come back as the
+default one: pick it again. If that finds no poster, Kometa can't remove or redo that item's overlay.
+
+A restore on the same server leaves these folders as they are, so none of this is needed there. If only they were
+lost, and Plex still has its artwork, do steps 1, 2 and 4.
+
 ## What the backup doesn't bring back
 
 - **The Dozzle agent's certificate and key** (`CONFIG_ROOT/dozzle/certs`): never backed up; they come from your
   password manager (step 4).
-- **Plex's artwork and preview thumbnails, and Kometa's downloaded assets**: left out of backups. Plex shows
-  blank posters until it fetches them again (refresh the libraries' metadata); Kometa downloads its assets and
-  puts its overlays and the AURA sets saved for it back on its next run (its overlay originals are in the
-  backup); sets applied in AURA directly have to be applied again there; Plex regenerates preview thumbnails in
-  its scheduled tasks.
+- **Plex's artwork and preview thumbnails**: left out of backups. Plex shows blank posters until it fetches them
+  again (refresh the libraries' metadata); sets applied in AURA have to be applied again there; Plex regenerates
+  preview thumbnails in its scheduled tasks.
+- **Kometa's artwork**: its downloaded assets, the sets AURA saved for it and its original posters are left out of
+  backups ([above](#kometas-artwork)). A poster picked by hand can be lost.
+- **Kometa's logs**: left out of backups.
 - **Tunarr's caches and stream segments**: left out of backups; Tunarr makes them again.
 - **Tunarr's live search index** (`data.ms`): left out of backups, while its snapshot (`ms-snapshots/`, which Tunarr's
   search engine writes every four hours) is kept. On a new host, where `data.ms` is missing, Tunarr restores the index

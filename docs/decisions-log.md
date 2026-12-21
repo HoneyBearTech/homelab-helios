@@ -5,6 +5,27 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-12-17: Kometa's artwork stays out of the backup
+
+Job `kometa-backup-size`.
+
+**Decision.** Kometa's `backup.exclude` label also lists `aura/` (the artwork AURA saves for Kometa),
+`overlays/` (the original posters Kometa saves before it puts an overlay on them) and `logs/`, beside
+`assets/`. The maintainer chose this knowing what a restore loses.
+
+**Why.** Measured on the server, `aura/` was 18.3 GB, `overlays/` 15.4 GB and `logs/` 1.1 GB; everything
+else that was backed up was about 0.1 GB. Together they made a 33.1 GB archive, more than half of the
+whole backup, and kept Kometa stopped for over four hours. AURA can download its sets again (Force
+Redownload). Without an original poster Kometa 2.5.5 takes a clean one from Plex, or else from TMDb.
+
+**The cost.** A poster picked by hand in Plex can come back as the default one, a set changed or removed
+on MediUX doesn't come back as it was, and a rebuild has steps by hand
+([rebuilding.md](rebuilding.md#kometas-artwork)). Kometa's documentation says it can't remove overlays
+without the saved originals; its code tries Plex and TMDb first.
+
+**Turned down.** Keeping the originals, which would have left an archive of about 15 GB. Leaving out
+`config.cache` too: it is small, and useful when Kometa is restored on the same server.
+
 ## 2026-12-16: Renovate gets all of Monday, and app majors wait
 
 Job `renovate-all-monday`.

@@ -125,6 +125,18 @@ def test_every_writable_media_mount_is_left_out_of_backups() -> None:
             assert read_only or target in skipped, f"{name} mounts the media library writable at {target}"
 
 
+def test_kometas_backup_leaves_out_its_artwork_and_logs_only() -> None:
+    # They were nearly all of the nightly backup's largest archive. Anything more on this list, such as .env or
+    # config.cache, would be missing after a restore (docs/rebuilding.md says what is).
+    label = compose()["services"]["kometa"]["labels"]["org.honeybeartech.helios.backup.exclude"]
+    assert [path.strip() for path in label.split(",")] == [
+        "/config/assets",
+        "/config/aura",
+        "/config/logs",
+        "/config/overlays",
+    ]
+
+
 def test_no_named_volumes() -> None:
     config = compose()
     assert "volumes" not in config
