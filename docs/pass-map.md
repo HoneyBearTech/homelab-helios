@@ -12,6 +12,13 @@ Renovate's #120 (the move to the Ubuntu 26.04 runner) no longer fails the workfl
 lint: actionlint 1.7.12, the newest release, doesn't know the name yet. Only that
 name is accepted and no rule is turned off. Remove it once actionlint knows it.
 
+## 2026-12-17: `kometa-backup-size`
+
+The nightly backup leaves out Kometa's artwork (`aura/`, `overlays/`) and `logs/` as well as `assets/`: its
+archive should go from 33.1 GB to under 0.1 GB. [rebuilding.md](rebuilding.md#kometas-artwork) has the steps
+that bring the artwork back on a new server, and a test keeps the list of left-out folders as it is. The steps
+come from AURA's documentation and Kometa's code; they haven't been tried on a real rebuild.
+
 ## 2026-12-16: `renovate-all-monday`
 
 Renovate's schedule is all of Monday instead of before 06:00 America/Chicago,

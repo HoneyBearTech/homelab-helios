@@ -350,11 +350,12 @@ Uptime Kuma push monitor. A systemd timer runs it nightly. Every setting is in t
 ([interfaces.md](interfaces.md#backupenv)). The backups hold every login and token: copy them only to a machine you
 trust as much as this one, or encrypt the copy (step 3).
 
-A nightly backup leaves out Plex's artwork and preview thumbnails, Kometa's downloaded assets and Tunarr's caches,
+A nightly backup leaves out Plex's artwork and preview thumbnails, Kometa's artwork (its original posters and the
+sets AURA saves for it included) and logs, and Tunarr's caches,
 stream segments, own backup archives and live search index (their `backup.exclude`
-labels, [interfaces.md](interfaces.md#labels)), so it is the databases, settings and Kometa's
-overlay originals rather than the whole of Plex's data: Plex is stopped for a few minutes, not for hours. A
-restore leaves those paths alone, and on a new host Plex, Kometa and AURA re-create them
+labels, [interfaces.md](interfaces.md#labels)), so it is the databases and settings rather
+than the whole of the apps' data: Plex is stopped for a few minutes, not for hours. A restore leaves those paths
+alone, and on a new host Plex, Kometa and AURA re-create them, with a few steps by hand
 ([rebuilding.md](rebuilding.md#what-the-backup-doesnt-bring-back)).
 
 1. **On the backup server**, create a folder for the backups and a user that can write only there and use rsync

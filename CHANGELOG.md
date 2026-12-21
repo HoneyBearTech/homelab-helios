@@ -110,6 +110,11 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Changed
 
+- **Backups leave out Kometa's artwork and logs**: the sets AURA saves for it (`aura/`), its original posters
+  (`overlays/`) and `logs/`, as `assets/` already was. They were nearly all of its archive, and kept Kometa stopped for
+  hours. A restore on the same server leaves those folders as they are; a new server needs a few steps by hand, and a
+  poster picked by hand in Plex can be lost ([docs/rebuilding.md](docs/rebuilding.md#kometas-artwork)). Restoring
+  an older backup, which still holds the folders, writes them back.
 - Renovate may open its weekly updates during the whole of Monday instead of only before 06:00
   America/Chicago, a window its runs could miss. New major versions of the services no longer merge by
   themselves: Renovate opens the pull request and the maintainer merges it.

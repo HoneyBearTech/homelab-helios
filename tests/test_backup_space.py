@@ -161,6 +161,15 @@ def test_measuring_leaves_out_what_the_backup_leaves_out(tmp_path: Path) -> None
     assert_limit(stack, (app + 2) + app + GB, measured=True)  # web's and idle's empty mounts
 
 
+def test_measuring_leaves_out_every_path_of_a_list(tmp_path: Path) -> None:
+    stack = Stack(tmp_path)
+    folder = data(stack, {"db": MIB, "artwork/big": 40 * MIB, "logs/old": 9 * MIB, "logs-kept": MIB})
+    # As Compose joins a label written over several lines.
+    stack.set(mounts={"app": {"/config": str(folder)}}, exclude={"app": "/config/artwork, /config/logs"})
+    app = 2 * MIB + 3  # /config itself, db and logs-kept
+    assert_limit(stack, (app + 2) + app + GB, measured=True)
+
+
 def test_a_file_that_vanishes_while_measuring_doesnt_matter(tmp_path: Path) -> None:
     stack = Stack(tmp_path)
     data(stack, {"a": MIB, "vanished": MIB, "z": MIB})
