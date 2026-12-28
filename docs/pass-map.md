@@ -5,6 +5,13 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-12-28: `helios-plex-ls339`
+
+Plex is pinned to linuxserver.io's build `ls339` (index digest
+`sha256:67a0607a…d6b0df`, the same on `lscr.io` and `ghcr.io`), a rebuild of
+the same Plex version 1.43.6.11212 as `ls336`; nothing migrates. Closes #64.
+Plan and work in #133.
+
 ## 2026-12-17: `actionlint-ubuntu-26`
 
 `.github/actionlint.yaml` lists `ubuntu-26.04` as an accepted runner name, so

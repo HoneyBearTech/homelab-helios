@@ -5,6 +5,19 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-12-28: pin Plex build ls339
+
+Job `helios-plex-ls339` (#133).
+
+**Decision.** Pin `lscr.io/linuxserver/plex:1.43.6.11212-fa660d0cd-ls339` by its index digest.
+
+**Why.** #64 proposed the newest build; `ls337` to `ls339` are rebuilds of the same Plex version as
+`ls336`, and `ls339` is the newest and `latest`. Its release lists no linuxserver.io changes of its own.
+
+**Review findings.** Fixed: the plan's shortened digest had two characters swapped. Not done here: a
+comment above Plex's image line in `compose.yaml` still says Dependabot can't read Plex's tags; the
+repo uses Renovate now (wording only, left for a later change). None declined.
+
 ## 2026-12-17: Kometa's artwork stays out of the backup
 
 Job `kometa-backup-size`.
