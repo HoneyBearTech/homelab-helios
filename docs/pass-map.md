@@ -5,6 +5,16 @@ review found, and where to look. Newest first. The reasons behind the choices
 are in the [decisions log](decisions-log.md); what is planned next is in the
 [roadmap](roadmap.md).
 
+## 2026-12-28: `helios-weekly-updates`
+
+Renovate's weekly group (#129) in our own PR, with the fix its checks needed: AURA v1.1.4 to v1.4.2, the Dozzle
+agent v11.6.2 to v11.6.6, socket-proxy 3.4.9 to 3.4.11, the `docker` image used by the GitLab copy's checks, and
+the check tools (ShellCheck 0.12, ruff, PyYAML, Pygments). ShellCheck 0.12 flagged six places in
+`scripts/restore.sh` and `scripts/smoke-test.sh` where `grep -q` read another command's output through a pipe (a
+race under `pipefail`); the scripts now save the output first, and the smoke test stops with a clear message when
+a command it relies on fails. AURA migrates its database one way (schema v32 to v38): take a backup before
+merging. Plan and work in #134; #129 closes once this is merged.
+
 ## 2026-12-28: `helios-plex-ls339`
 
 Plex is pinned to linuxserver.io's build `ls339` (index digest

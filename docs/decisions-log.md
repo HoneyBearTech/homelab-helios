@@ -5,6 +5,32 @@ decision, the reason, what was considered and not done, and review findings
 that were declined, with why. Newest first. What shipped when is in the
 [pass map](pass-map.md).
 
+## 2026-12-28: take Renovate's weekly group in our own PR, after a backup
+
+Job `helios-weekly-updates` (#134).
+
+**Decision.** Carry #129's updates (as its head had them, `c6a7ada`) in one PR with the script fix its checks
+needed, and leave the merge to the maintainer, after a backup, because AURA v1.4.2 migrates its database one way.
+AURA stays on Renovate's automatic merge for later updates (the plan asked; no change was requested).
+
+**Why.** #129 failed only because ShellCheck 0.12 flags `cmd | grep -q` under `pipefail` (SC2337); the script fix
+must land with the tool update. Merging #129 as it was would have deployed AURA's migration with no backup step.
+#129 moved from AURA v1.4.1 to v1.4.2 during the work (v1.4.2 adds no migration); the newer head was used.
+
+**How the scripts changed.** Each command's output is saved, with `|| fail "<message>"`, before `grep` reads it.
+In `shared()` a `grep` that finds nothing (status 1) is normal and any other status stops the test. The
+candidate check keeps its order: the cheap checks, then `/run/secrets/`, and only then the data mounts.
+
+**Release notes.** No setting, port or health check in `compose.yaml` had to change. AURA saves a copy of its
+database before each of its six migration steps and, from its code, carries on starting if one fails, so its
+log is worth reading after the deploy. The Dozzle hub (in homelab-hyperion) is pinned to a test build; the
+protocol only gained optional fields, so it needs nothing for this change.
+
+**Review findings.** Fixed: a `grep` error in `shared()` was swallowed by `|| true` and could pick a shared
+service for removal; the first rewrite ran `data_mounts` before the `/run/secrets/` check. Not done here: the
+`grep -q` calls used directly as `if` conditions still treat a `grep` error as "no match", as before (roadmap).
+None declined.
+
 ## 2026-12-28: pin Plex build ls339
 
 Job `helios-plex-ls339` (#133).

@@ -94,5 +94,5 @@ updates and shell scripts used for restores).
 
 - #130 (passes; yours) and the Plex update in issue #64 (its own job,
   `helios-plex-ls339`).
-- Adding a guidelines file for agents to this repo (it has none); offered
+- Adding the repo's guidelines file (it has none); offered
   separately.
