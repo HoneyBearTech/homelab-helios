@@ -11,7 +11,7 @@
   linuxserver.io has since published `ls337`, `ls338` and `ls339`, all rebuilds
   of the same Plex version, 1.43.6.11212. Their notes list no changes of their
   own; only the image's package list changed.
-- The newest, `ls339`, has index digest `sha256:67a0607a…b6d0df`, includes
+- The newest, `ls339`, has index digest `sha256:67a0607a…d6b0df`, includes
   `linux/amd64`, and is also `latest`.
 - Plex is updated by hand, in its own pull request, and never merges by itself
   (`docs/dependencies.md`). Renovate can't read Plex's tags.
