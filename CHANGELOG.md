@@ -266,6 +266,10 @@ All notable changes to homelab-helios are documented here. The format follows
   backup (`scripts/backup.sh`) before merging it**, and merge it when nobody is watching: Plex can migrate its
   database when it starts a new version, and going back then needs the backup as well as a revert
   ([docs/upgrading.md](docs/upgrading.md#rolling-back)).
+- Plex moves to 1.43.6.11212 again, to linuxserver.io's build
+  [`ls339`](https://github.com/linuxserver/docker-plex/releases/tag/1.43.6.11212-fa660d0cd-ls339) (pinned by hand as
+  the Plex update watch proposed). It is a rebuild of the same Plex version as `ls336`; Plex itself is unchanged, and
+  there is nothing to migrate.
 
 ## [0.3.0] - 2026-10-14
 

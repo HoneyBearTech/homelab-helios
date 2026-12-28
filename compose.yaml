@@ -54,7 +54,7 @@ services:
     <<: *hardened
     # The build tag: Dependabot can't read any of Plex's tags (the version carries a commit hash), so Plex updates
     # are made by hand (docs/dependencies.md).
-    image: lscr.io/linuxserver/plex:1.43.6.11212-fa660d0cd-ls336@sha256:1e9b3d440cae2c514a0d59d75171d49596f2da40acb013a1dd364155b8060574
+    image: lscr.io/linuxserver/plex:1.43.6.11212-fa660d0cd-ls339@sha256:67a0607a3f48c68bc88d6be7973b23cda4ee83abea72b62e9a234c9e14d6b0df
     container_name: plex
     restart: unless-stopped
     # Its root filesystem stays writable: the init (s6-overlay) rewrites /etc/passwd to give abc PUID/PGID, and on a
