@@ -312,7 +312,8 @@ else
     container=$(compose ps --all --quiet "$1") || fail "couldn't look up $1's container"
     sources=$(docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$container") ||
       fail "couldn't inspect $1's mounts"
-    sources=$(grep -F -- "$config_root/" <<<"$sources" || true) # none under CONFIG_ROOT is fine
+    # No mount under CONFIG_ROOT (grep's status 1) is fine; anything else is an error.
+    sources=$(grep -F -- "$config_root/" <<<"$sources") || [ $? -eq 1 ] || fail "couldn't search $1's mounts"
     if [ -n "$sources" ] && grep -qvF -- "$config_root/$1/" <<<"$sources"; then return 0; fi
     services=$(compose config --services) || fail "couldn't list the services"
     for other in $services; do
@@ -329,12 +330,12 @@ else
     id=$(compose ps --quiet "$service")
     if [ -z "$moved" ] && [ -n "$config_root" ] && [ "$mount" = /config ] && [ "$service" != "$follow_leader" ] &&
       [ -z "$(left_out "$id" /config)" ]; then
-      # Collected before the greps, so that a command that fails isn't taken for its output.
+      # Each output is collected before its grep, so that a command that fails isn't taken for its output.
       destinations=$(docker inspect --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' "$id") ||
         fail "couldn't inspect $service's mounts"
+      if grep -q '^/run/secrets/' <<<"$destinations"; then continue; fi
       mounts=$(data_mounts "$id") || fail "couldn't list $service's data mounts"
-      if ! grep -q '^/run/secrets/' <<<"$destinations" &&
-        grep -qxF -- "/config"$'\t'"$config_root/$service/config" <<<"$mounts" && ! shared "$service"; then
+      if grep -qxF -- "/config"$'\t'"$config_root/$service/config" <<<"$mounts" && ! shared "$service"; then
         moved=$service
       fi
     fi
