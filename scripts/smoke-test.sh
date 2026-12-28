@@ -307,15 +307,20 @@ else
   # another service (AURA and Kometa mount each other's, ImageMaid Plex's, follower-test the follow leader's).
   moved=""
   shared() {
-    local other
-    docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$(compose ps --all --quiet "$1")" |
-      grep -F -- "$config_root/" | grep -qvF -- "$config_root/$1/" && return 0
-    for other in $(compose config --services); do
-      if [ "$other" != "$1" ] &&
-        docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$(compose ps --all --quiet "$other")" |
-        grep -qF -- "$config_root/$1/"; then
-        return 0
-      fi
+    # Called from an if, where set -e doesn't apply, so each command's failure is checked here.
+    local other services container sources
+    container=$(compose ps --all --quiet "$1") || fail "couldn't look up $1's container"
+    sources=$(docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$container") ||
+      fail "couldn't inspect $1's mounts"
+    sources=$(grep -F -- "$config_root/" <<<"$sources" || true) # none under CONFIG_ROOT is fine
+    if [ -n "$sources" ] && grep -qvF -- "$config_root/$1/" <<<"$sources"; then return 0; fi
+    services=$(compose config --services) || fail "couldn't list the services"
+    for other in $services; do
+      if [ "$other" = "$1" ]; then continue; fi
+      container=$(compose ps --all --quiet "$other") || fail "couldn't look up $other's container"
+      sources=$(docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$container") ||
+        fail "couldn't inspect $other's mounts"
+      if grep -qF -- "$config_root/$1/" <<<"$sources"; then return 0; fi
     done
     return 1
   }
@@ -323,10 +328,15 @@ else
     IFS=$'\t' read -r service mount <<<"$target"
     id=$(compose ps --quiet "$service")
     if [ -z "$moved" ] && [ -n "$config_root" ] && [ "$mount" = /config ] && [ "$service" != "$follow_leader" ] &&
-      [ -z "$(left_out "$id" /config)" ] &&
-      ! docker inspect --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' "$id" | grep -q '^/run/secrets/' &&
-      data_mounts "$id" | grep -qxF -- "/config"$'\t'"$config_root/$service/config" && ! shared "$service"; then
-      moved=$service
+      [ -z "$(left_out "$id" /config)" ]; then
+      # Collected before the greps, so that a command that fails isn't taken for its output.
+      destinations=$(docker inspect --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' "$id") ||
+        fail "couldn't inspect $service's mounts"
+      mounts=$(data_mounts "$id") || fail "couldn't list $service's data mounts"
+      if ! grep -q '^/run/secrets/' <<<"$destinations" &&
+        grep -qxF -- "/config"$'\t'"$config_root/$service/config" <<<"$mounts" && ! shared "$service"; then
+        moved=$service
+      fi
     fi
   done
   if [ -n "$config_root" ] && [ -z "$moved" ]; then fail "no app keeps its /config in CONFIG_ROOT/<app>/config"; fi
@@ -478,7 +488,8 @@ if $has_autoheal; then
   done
   [ "$(docker inspect --format '{{.State.StartedAt}}' "$test_id")" != "$started" ] ||
     fail "autoheal didn't restart the unhealthy container within 2 minutes"
-  compose logs --no-color autoheal | grep -q "found to be unhealthy" || fail "autoheal didn't log the restart"
+  autoheal_log=$(compose logs --no-color autoheal) || fail "couldn't read autoheal's logs"
+  grep -q "found to be unhealthy" <<<"$autoheal_log" || fail "autoheal didn't log the restart"
   compose up --detach --wait --wait-timeout 60 autoheal-test
   echo "autoheal restarted the unhealthy container through socket-proxy, and it's healthy again"
 fi
