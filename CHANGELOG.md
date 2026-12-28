@@ -8,6 +8,18 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Upgrading
 
+- **Take a backup before deploying AURA v1.4.2** (`scripts/backup.sh`): it changes AURA's database as it starts, one
+  way, and restoring that backup is the way back to v1.1.4. AURA also saves its own copy of the database in its data
+  directory before each step. It starts even if a step fails, so check its log for a failed migration afterwards.
+  Release notes: [v1.1.5](https://github.com/mediux-team/aura/releases/tag/v1.1.5),
+  [v1.2.0](https://github.com/mediux-team/aura/releases/tag/v1.2.0),
+  [v1.2.1](https://github.com/mediux-team/aura/releases/tag/v1.2.1),
+  [v1.3.0](https://github.com/mediux-team/aura/releases/tag/v1.3.0),
+  [v1.3.1](https://github.com/mediux-team/aura/releases/tag/v1.3.1),
+  [v1.3.2](https://github.com/mediux-team/aura/releases/tag/v1.3.2),
+  [v1.4.0](https://github.com/mediux-team/aura/releases/tag/v1.4.0),
+  [v1.4.1](https://github.com/mediux-team/aura/releases/tag/v1.4.1) and
+  [v1.4.2](https://github.com/mediux-team/aura/releases/tag/v1.4.2).
 - **Take a backup before deploying AURA v1.0.11** (`scripts/backup.sh`): it changes AURA's database, and v0.9.120 may
   not start on the changed one. Anything that calls AURA's API on port 8888 (a Sonarr webhook, for example) must use
   port 3000 instead: 8888 is no longer published.
@@ -110,6 +122,23 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Changed
 
+- AURA moves from v1.1.4 to v1.4.2, which migrates its database (see Upgrading). Nothing changes in `compose.yaml`
+  besides the image. It now checks every day whether Plex still shows the images it applied, and marks the ones that
+  changed. When it's set to remove Kometa's `Overlay` label, it now always does so only from the exact item that got a
+  new image (the setting "Remove Overlay label only on poster download" is gone).
+- The Dozzle agent moves from v11.6.2 to v11.6.6 (release notes:
+  [v11.6.3](https://github.com/amir20/dozzle/releases/tag/v11.6.3),
+  [v11.6.4](https://github.com/amir20/dozzle/releases/tag/v11.6.4),
+  [v11.6.5](https://github.com/amir20/dozzle/releases/tag/v11.6.5),
+  [v11.6.6](https://github.com/amir20/dozzle/releases/tag/v11.6.6)). It migrates no data. An older Dozzle hub
+  still works with it; a hub on v11.6.4 or later also sends an agent its notification settings again when the agent
+  reconnects, not only when the hub starts.
+- socket-proxy moves from 3.4.9 to 3.4.11 (release notes:
+  [3.4.10](https://github.com/linuxserver/docker-socket-proxy/releases/tag/3.4.10-r0-ls110),
+  [3.4.11](https://github.com/linuxserver/docker-socket-proxy/releases/tag/3.4.11-r0-ls111)): HAProxy fixes only. It has
+  no data to migrate.
+- The tools that only run checks move too: the GitLab copy's `docker` image to 29.10.2, ShellCheck to 0.12, ruff to
+  0.17.8, PyYAML to 6.0.5 and Pygments to 2.21.1.
 - **Backups leave out Kometa's artwork and logs**: the sets AURA saves for it (`aura/`), its original posters
   (`overlays/`) and `logs/`, as `assets/` already was. They were nearly all of its archive, and kept Kometa stopped for
   hours. A restore on the same server leaves those folders as they are; a new server needs a few steps by hand, and a
@@ -196,6 +225,10 @@ All notable changes to homelab-helios are documented here. The format follows
 
 ### Fixed
 
+- The scripts no longer pipe a command's output into `grep -q` while `pipefail` is on, which the updated ShellCheck
+  flags as a race: a listing cut off early could count as a failed command. The smoke test's checks could be hit by it,
+  and now stop with a message when the command itself fails. The restore check for folders that backups skip already
+  ignored such a failure and works as before.
 - The scheduled backup tells the push monitor "down" when making or sending the encrypted copy fails partway, such as
   when the disk fills up. Removing the unfinished copy ended the script before the report, so the monitor noticed only
   once the next "up" was overdue.
