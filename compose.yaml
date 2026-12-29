@@ -196,7 +196,7 @@ services:
   # writing sets for Kometa. The media is mounted at the same path as in Plex, as AURA requires.
   aura:
     <<: *hardened
-    image: ghcr.io/mediux-team/aura:v1.1.4@sha256:b6bafb6d6ea96cc6018f9cc38e305782db44aa06c0d660d8e26f6ebae86c1bb3
+    image: ghcr.io/mediux-team/aura:v1.4.3@sha256:d21608e11dfe19a26ffe66056b54368913097106730f2e37208c05c14bfeb293
     container_name: aura
     restart: unless-stopped
     # Writes only its data and temporary files: the image itself stays read-only.
@@ -358,7 +358,7 @@ services:
   # the pair built into every Dozzle image, which anyone can use.
   dozzle-agent:
     <<: *hardened
-    image: amir20/dozzle:v11.6.2@sha256:eb26b30adc2284e7b1a0ba2aeda78b1665c5271942c4b00c9d68e5a313ea4ac9
+    image: amir20/dozzle:v11.6.7@sha256:2bfe2e4a8616969a5a6e640a9c56919b11ac10257537d05ce4d250fede45a4b9
     container_name: dozzle-agent
     restart: unless-stopped
     # Writes nothing outside temporary files: the image itself stays read-only. /data holds the notification settings
@@ -431,7 +431,7 @@ services:
   # starting or deleting containers, exec, images, volumes and every other POST are refused.
   socket-proxy:
     <<: *hardened
-    image: lscr.io/linuxserver/socket-proxy:3.4.9@sha256:0d164a964d46a6981b97fd82809175f7348720f43db7b54856aebbfbfb3c35f2
+    image: lscr.io/linuxserver/socket-proxy:3.4.11@sha256:82cd81286ce9b7378d33ed21163fab119dbd36682d165a9e6eff4355ab5fde59
     container_name: socket-proxy
     restart: unless-stopped
     read_only: true
