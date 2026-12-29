@@ -58,6 +58,13 @@ file changes with them, in the same pull request.
   Dropped capabilities and `no-new-privileges` are in place on every service, and read-only roots on the others
   ([security.md](security.md#hardening)).
 - Optional services as Compose profiles, so a smaller installation can leave them out.
+- `scripts/smoke-test.sh`: the `grep -q` calls used directly as `if` conditions (in `shared()` and the
+  `/run/secrets/` check) treat a `grep` error as "no match". They read saved text, so this needs a failure of `grep`
+  itself.
+- `renovate.json`: `minimumReleaseAgeBehaviour: timestamp-optional` lets an image whose registry gives no release
+  date skip the three-day wait (AURA v1.4.2 was proposed the day it came out). Decide whether to require the date.
+- The Dozzle hub (homelab-hyperion) is pinned to a test build from 2026-11-11; moving it to v11.6.6 would match the
+  agents here. A job in that repo.
 
 ## Security and project health
 
